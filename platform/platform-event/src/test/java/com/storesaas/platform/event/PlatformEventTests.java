@@ -7,6 +7,10 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.nio.charset.StandardCharsets;
@@ -76,5 +80,24 @@ class PlatformEventTests {
         assertThat(invocations.get()).isEqualTo(1);
         assertThat(observedTenant.get()).isEqualTo("biz-77");
         assertThat(TenantContext.getBusinessId()).isEmpty();
+    }
+
+    @Test
+    void ordersAfterKafkaAndJdbcAndRegistersPublisherAndJdbcStore() {
+        AutoConfiguration annotation = PlatformEventAutoConfiguration.class.getAnnotation(AutoConfiguration.class);
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.afterName()).containsExactlyInAnyOrder(
+                "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
+                "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration");
+
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(PlatformEventAutoConfiguration.class))
+                .withBean(KafkaTemplate.class, () -> mock(KafkaTemplate.class))
+                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .run(ctx -> {
+                    assertThat(ctx).hasSingleBean(KafkaEventPublisher.class);
+                    assertThat(ctx).hasSingleBean(JdbcProcessedEventStore.class);
+                    assertThat(ctx).hasSingleBean(IdempotentEventConsumer.class);
+                });
     }
 }

@@ -12,7 +12,10 @@ import org.springframework.kafka.core.KafkaTemplate;
 /**
  * Auto-configuration registering {@link KafkaEventPublisher} and {@link IdempotentEventConsumer}.
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+        "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
+        "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration"
+})
 public class PlatformEventAutoConfiguration {
 
     @Bean

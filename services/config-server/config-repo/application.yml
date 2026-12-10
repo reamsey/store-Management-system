@@ -13,6 +13,9 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: UTC
+  kafka:
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
   cloud:
     consul:
       discovery:
