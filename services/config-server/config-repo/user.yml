@@ -1,0 +1,27 @@
+server:
+  port: 8096
+
+platform:
+  openapi:
+    title: User Service API
+    description: User profile and account management API
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/user_db
+    username: user_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/user_db
+    username: user_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}

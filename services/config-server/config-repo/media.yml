@@ -1,0 +1,46 @@
+server:
+  port: 8086
+
+platform:
+  openapi:
+    title: Media Service API
+    description: Object storage upload/download and asset metadata API
+
+media:
+  s3:
+    buckets:
+      product-images: product-images
+      business-logos: business-logos
+      documents: documents
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/media_db
+    username: media_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+media:
+  s3:
+    endpoint: http://localhost:9000
+    access-key: ${MINIO_ROOT_USER:minioadmin}
+    secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/media_db
+    username: media_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+media:
+  s3:
+    endpoint: http://minio:9000
+    access-key: ${MINIO_ROOT_USER:minioadmin}
+    secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}

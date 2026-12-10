@@ -1,0 +1,35 @@
+server:
+  port: 8083
+
+platform:
+  security:
+    public-paths:
+      - /actuator/health
+      - /actuator/health/**
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /swagger-ui.html
+      - /public/**
+  openapi:
+    title: Business Service API
+    description: Store tenant registration, branch management, settings, and platform administration
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/business_db
+    username: business_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/business_db
+    username: business_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}

@@ -1,0 +1,27 @@
+server:
+  port: 8094
+
+platform:
+  openapi:
+    title: Reporting Service API
+    description: Sales, inventory, and financial analytics API
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/reporting_db
+    username: reporting_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/reporting_db
+    username: reporting_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}

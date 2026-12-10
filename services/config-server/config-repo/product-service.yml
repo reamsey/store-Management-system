@@ -1,0 +1,27 @@
+server:
+  port: 8081
+
+platform:
+  openapi:
+    title: Product Service API
+    description: Products, SKUs, categories, brands, barcodes, selling price and cost price
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/product_db
+    username: product_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/product_db
+    username: product_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}

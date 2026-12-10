@@ -1,0 +1,27 @@
+server:
+  port: 8089
+
+platform:
+  openapi:
+    title: Partner Service API
+    description: Suppliers and customers directory API
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/partner_db
+    username: partner_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/partner_db
+    username: partner_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}

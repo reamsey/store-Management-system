@@ -1,0 +1,16 @@
+# Environment files
+.env
+infra/.env
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+
+# Build & Dependencies
+target/
+node_modules/
+dist/
+.angular/

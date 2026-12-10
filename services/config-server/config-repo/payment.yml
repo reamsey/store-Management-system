@@ -1,0 +1,27 @@
+server:
+  port: 8093
+
+platform:
+  openapi:
+    title: Payment Service API
+    description: Payment intents, settlements, and refunds API
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/payment_db
+    username: payment_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/payment_db
+    username: payment_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}

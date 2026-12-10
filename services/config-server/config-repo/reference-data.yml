@@ -1,0 +1,27 @@
+server:
+  port: 8085
+
+platform:
+  openapi:
+    title: Reference Data Service API
+    description: Global units, product types, payment methods, currencies, statuses, and tenant exchange rates
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/reference_data_db
+    username: reference_data_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/reference_data_db
+    username: reference_data_svc
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
