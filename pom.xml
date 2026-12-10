@@ -21,5 +21,14 @@
         <module>services/business</module>
         <module>services/user</module>
         <module>services/access-control</module>
+        <module>services/subscription</module>
+        <module>services/partner</module>
+        <module>services/media</module>
+        <module>services/purchase</module>
+        <module>services/inventory</module>
+        <module>services/payment</module>
+        <module>services/sales</module>
+        <module>services/reporting</module>
+        <module>services/notification</module>
     </modules>
 </project>
