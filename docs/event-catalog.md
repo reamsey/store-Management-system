@@ -14,3 +14,4 @@ Kafka events published and consumed across the Store Management SaaS microservic
 | `business.events` | `branch.created.v1` | `1` | `business` | `inventory`, `sales`, `reporting` | Emitted when a branch is created for a business |
 | `user.events` | `user.created.v1` | `1` | `user` | `access-control`, `notification` | Emitted when a user profile and Keycloak account are created |
 | `user.events` | `user.disabled.v1` | `1` | `user` | `access-control`, `notification` | Emitted when a user account is disabled |
+| `access-control.events` | `role.changed.v1` | `1` | `access-control` | `notification`, `reporting` | Emitted when a role is created, updated, deactivated, or assigned/revoked for staff |

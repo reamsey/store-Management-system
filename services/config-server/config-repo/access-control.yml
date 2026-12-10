@@ -4,7 +4,7 @@ server:
 platform:
   openapi:
     title: Access Control Service API
-    description: Roles, permissions, and branch assignment API
+    description: Roles, permissions, staff role assignments, and effective permission resolution
 
 ---
 spring:

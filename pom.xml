@@ -20,5 +20,6 @@
         <module>services/reference-data</module>
         <module>services/business</module>
         <module>services/user</module>
+        <module>services/access-control</module>
     </modules>
 </project>
