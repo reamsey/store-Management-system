@@ -1,0 +1,40 @@
+{
+  "name": "store-saas-workspace",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "start:owner": "ng serve store-owner-portal --port 4200",
+    "start:pos": "ng serve pos-app --port 4201",
+    "start:admin": "ng serve platform-admin-portal --port 4202",
+    "build": "ng build store-owner-portal && ng build pos-app && ng build platform-admin-portal",
+    "build:libs": "ng build i18n && ng build auth && ng build api-client && ng build ui",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test i18n --watch=false && ng test auth --watch=false && ng test ui --watch=false && ng test api-client --watch=false && ng test store-owner-portal --watch=false && ng test pos-app --watch=false && ng test platform-admin-portal --watch=false",
+    "e2e": "playwright test"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "keycloak-js": "^26.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@playwright/test": "^1.50.0",
+    "jsdom": "^31.0.0",
+    "ng-packagr": "^22.3.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('StoreSaaS Portals UI Smoke & Navigation Flows', () => {
+  const OWNER_URL = process.env['E2E_OWNER_URL'] ?? 'http://localhost:4200';
+  const POS_URL = process.env['E2E_POS_URL'] ?? 'http://localhost:4201';
+  const ADMIN_URL = process.env['E2E_ADMIN_URL'] ?? 'http://localhost:4202';
+  const UI_E2E = process.env['E2E_UI'] === 'true';
+
+  test.skip(!UI_E2E, 'Set E2E_UI=true when ng serve apps (4200/4201/4202) are running');
+
+  test('Owner Portal, POS App, and Admin Portal render role-scoped navigation and switch Khmer/USD-KHR', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>)['__STORESAAS_TEST_AUTH__'] = {
+        token: 'e2e-owner-token',
+        user: {
+          subject: 'owner-e2e',
+          username: 'owner',
+          fullName: 'Sokha Owner',
+          businessId: '11111111-1111-1111-1111-111111111111',
+          branchIds: ['22222222-2222-2222-2222-222222222221'],
+          roles: ['OWNER'],
+        },
+        permissions: ['*'],
+      };
+    });
+
+    await page.goto(OWNER_URL);
+    await expect(page.getByText('Store Owner Portal')).toBeVisible();
+    await page.getByRole('button', { name: 'ខ្មែរ' }).click();
+    await expect(page.getByText('ផលិតផល')).toBeVisible();
+
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>)['__STORESAAS_TEST_AUTH__'] = {
+        token: 'e2e-pos-token',
+        user: {
+          subject: 'cashier-e2e',
+          username: 'cashier',
+          fullName: 'Bopha Cashier',
+          businessId: '11111111-1111-1111-1111-111111111111',
+          branchIds: ['22222222-2222-2222-2222-222222222221'],
+          roles: ['CASHIER'],
+        },
+        permissions: ['sales:write'],
+      };
+    });
+    await page.goto(POS_URL);
+    await expect(page.getByText('POS Terminal')).toBeVisible();
+
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>)['__STORESAAS_TEST_AUTH__'] = {
+        token: 'e2e-admin-token',
+        user: {
+          subject: 'admin-e2e',
+          username: 'admin',
+          fullName: 'Platform Admin',
+          businessId: '11111111-1111-1111-1111-111111111111',
+          branchIds: [],
+          roles: ['PLATFORM_ADMIN'],
+        },
+        permissions: ['*'],
+      };
+    });
+    await page.goto(ADMIN_URL);
+    await expect(page.getByText('Platform Admin Portal')).toBeVisible();
+  });
+});

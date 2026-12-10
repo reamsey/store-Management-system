@@ -1,0 +1,13 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, 'Noto Sans Khmer', system-ui, sans-serif; }
+.sa-page { display: flex; flex-direction: column; gap: 1.25rem; }
+.sa-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+.sa-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1.25rem; }
+.sa-grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+.sa-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; }
+.sa-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; }
+.sa-field label { font-weight: 600; color: #334155; }
+.sa-field input, .sa-field select { padding: 0.5rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; font-size: 0.9rem; }
+.sa-btn { padding: 0.55rem 1rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-weight: 600; font-size: 0.875rem; }
+.sa-btn-primary { background: #0f766e; border-color: #0f766e; color: #ffffff; }
+.sa-btn-danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }

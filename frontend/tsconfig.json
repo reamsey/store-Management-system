@@ -1,0 +1,82 @@
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "api-client": [
+        "./projects/api-client/src/public-api.ts"
+      ],
+      "auth": [
+        "./projects/auth/src/public-api.ts"
+      ],
+      "i18n": [
+        "./projects/i18n/src/public-api.ts"
+      ],
+      "ui": [
+        "./projects/ui/src/public-api.ts"
+      ]
+    },
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve"
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./projects/auth/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/auth/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/api-client/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/api-client/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/ui/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/ui/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/i18n/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/i18n/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/store-owner-portal/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/store-owner-portal/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/pos-app/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/pos-app/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/platform-admin-portal/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/platform-admin-portal/tsconfig.spec.json"
+    }
+  ]
+}

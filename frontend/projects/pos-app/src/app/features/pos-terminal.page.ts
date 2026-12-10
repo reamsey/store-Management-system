@@ -1,0 +1,347 @@
+import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CashierShiftDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
+import { I18nService, TranslatePipe } from 'i18n';
+import { MoneyPipe, ToastService } from 'ui';
+
+interface CartLine {
+  product: ProductDto;
+  qty: number;
+  lineDiscount: number;
+}
+
+interface HeldCart {
+  id: string;
+  label: string;
+  lines: CartLine[];
+  orderDiscount: number;
+}
+
+@Component({
+  selector: 'app-pos-terminal',
+  standalone: true,
+  imports: [FormsModule, TranslatePipe, MoneyPipe],
+  template: `
+    <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
+        @if (shift(); as s) {
+          <div>
+            <strong>Shift OPEN</strong> | Opening: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <input type="number" step="0.01" [(ngModel)]="countedCash" [placeholder]="'pos.countedCash' | t" />
+            <button type="button" class="pos-btn pos-btn-warn" (click)="closeShift()">{{ 'pos.closeShift' | t }}</button>
+          </div>
+        } @else {
+          <div><strong>No Open Cashier Shift</strong></div>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <input type="number" step="0.01" [(ngModel)]="openingCash" [placeholder]="'pos.openingCash' | t" />
+            <button type="button" class="pos-btn pos-btn-primary" (click)="openShift()">{{ 'pos.openShift' | t }}</button>
+          </div>
+        }
+      </div>
+
+      <div class="pos-grid no-print">
+        <div class="pos-card">
+          <div style="display:flex;gap:0.5rem">
+            <input
+              #barcodeInput
+              [(ngModel)]="barcodeQuery"
+              [placeholder]="'pos.scanBarcode' | t"
+              (keyup.enter)="scanBarcode()"
+              style="flex:1;padding:0.65rem;font-size:1rem;border:1px solid #94a3b8;border-radius:0.5rem" />
+            <button type="button" class="pos-btn pos-btn-primary" (click)="scanBarcode()">Scan</button>
+          </div>
+
+          <div class="pos-products">
+            @for (p of filteredProducts(); track p.id) {
+              <button type="button" class="pos-tile" (click)="addToCart(p)">
+                <strong>{{ p.name }}</strong>
+                <small>{{ p.sku }}</small>
+                <span>{{ p.sellingPrice | money }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="pos-card" style="display:flex;flex-direction:column;gap:0.75rem">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">{{ 'pos.cart' | t }}</h3>
+            <div style="display:flex;gap:0.4rem">
+              <button type="button" class="pos-btn" (click)="holdCart()" [disabled]="cart().length === 0">
+                {{ 'pos.holdCart' | t }}
+              </button>
+              @if (heldCarts().length > 0) {
+                <button type="button" class="pos-btn" (click)="resumeLatestHold()">
+                  {{ 'pos.resumeCart' | t }} ({{ heldCarts().length }})
+                </button>
+              }
+            </div>
+          </div>
+
+          @for (line of cart(); track line.product.id) {
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:0.45rem">
+              <div>
+                <strong>{{ line.product.name }}</strong>
+                <div style="font-size:0.8rem;color:#64748b">{{ line.product.sellingPrice | money }} x {{ line.qty }}</div>
+              </div>
+              <div style="display:flex;gap:0.35rem;align-items:center">
+                <button type="button" class="pos-btn" (click)="adjustQty(line.product.id, -1)">-</button>
+                <span>{{ line.qty }}</span>
+                <button type="button" class="pos-btn" (click)="adjustQty(line.product.id, 1)">+</button>
+              </div>
+            </div>
+          }
+
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <label>Order Discount (USD)</label>
+            <input type="number" min="0" step="0.01" [(ngModel)]="orderDiscount" style="width:110px;padding:0.35rem" />
+          </div>
+
+          <div style="background:#f8fafc;padding:0.75rem;border-radius:0.5rem">
+            <div style="display:flex;justify-content:space-between;font-size:1.15rem;font-weight:700">
+              <span>{{ 'common.total' | t }} (USD)</span>
+              <span>{{ i18n.formatMoney(grandTotalUsd(), 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;color:#475569;font-size:0.95rem">
+              <span>KHR Equivalent</span>
+              <span>{{ i18n.formatMoney(i18n.convertAmount(grandTotalUsd(), 'USD', 'KHR'), 'KHR') }}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="pos-btn pos-btn-primary"
+            style="padding:0.85rem;font-size:1rem"
+            [disabled]="cart().length === 0 || !shift()"
+            (click)="openCheckout()">
+            {{ 'pos.checkout' | t }}
+          </button>
+        </div>
+      </div>
+
+      @if (checkoutOpen()) {
+        <div class="pos-modal-backdrop no-print">
+          <div class="pos-modal">
+            <h3>{{ 'pos.checkout' | t }}</h3>
+            <div style="display:flex;gap:0.5rem;margin-bottom:0.75rem">
+              <button type="button" class="pos-btn" [class.pos-btn-primary]="paymentMethod === 'CASH'" (click)="paymentMethod = 'CASH'">{{ 'pos.cash' | t }}</button>
+              <button type="button" class="pos-btn" [class.pos-btn-primary]="paymentMethod === 'KHQR'" (click)="paymentMethod = 'KHQR'">{{ 'pos.khqr' | t }}</button>
+              <button type="button" class="pos-btn" [class.pos-btn-primary]="paymentMethod === 'BANK_TRANSFER'" (click)="paymentMethod = 'BANK_TRANSFER'">{{ 'pos.bankTransfer' | t }}</button>
+            </div>
+            <p><strong>Total:</strong> {{ i18n.formatMoney(grandTotalUsd(), 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(grandTotalUsd(), 'USD', 'KHR'), 'KHR') }}</p>
+            @if (paymentMethod === 'CASH') {
+              <div style="margin-bottom:0.75rem">
+                <label>{{ 'pos.amountTendered' | t }} (USD)</label>
+                <input type="number" step="0.01" [(ngModel)]="amountTendered" style="width:100%;padding:0.45rem" />
+                <p><strong>{{ 'pos.changeDue' | t }}:</strong> {{ i18n.formatMoney(Math.max(0, amountTendered - grandTotalUsd()), 'USD') }}</p>
+              </div>
+            }
+            @if (paymentMethod === 'KHQR') {
+              <p style="background:#f8fafc;padding:0.65rem;border-radius:0.5rem">KHQR QR will be generated upon submitting order and confirmed automatically/manually.</p>
+            }
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+              <button type="button" class="pos-btn" (click)="checkoutOpen.set(false)">{{ 'common.cancel' | t }}</button>
+              <button type="button" class="pos-btn pos-btn-primary" (click)="submitSale()">Confirm Payment</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (lastReceipt(); as receipt) {
+        <div class="pos-card">
+          <div class="receipt-80mm">
+            <h4 style="text-align:center;margin:0">StoreSaaS POS Receipt</h4>
+            <p>Sale: {{ receipt.saleNumber }}<br />Status: {{ receipt.status }}</p>
+            <hr />
+            @for (line of receipt.lines; track line.productId) {
+              <div style="display:flex;justify-content:space-between">
+                <span>{{ line.productName || line.productId }} x{{ line.qty }}</span>
+                <span>{{ line.lineTotal }}</span>
+              </div>
+            }
+            <hr />
+            <div style="display:flex;justify-content:space-between;font-weight:700">
+              <span>TOTAL</span>
+              <span>{{ i18n.formatMoney(receipt.totalAmount, receipt.currency) }}</span>
+            </div>
+          </div>
+          <div class="no-print" style="text-align:center">
+            <button type="button" class="pos-btn pos-btn-primary" (click)="printReceipt()">{{ 'pos.printReceipt' | t }}</button>
+          </div>
+        </div>
+      }
+    </div>
+  `,
+})
+export class PosTerminalPageComponent implements OnInit {
+  private readonly api = inject(GatewayApiClient);
+  private readonly toast = inject(ToastService);
+  readonly i18n = inject(I18nService);
+  readonly Math = Math;
+
+  @ViewChild('barcodeInput') barcodeInput?: ElementRef<HTMLInputElement>;
+
+  readonly shift = signal<CashierShiftDto | null>(null);
+  readonly products = signal<ProductDto[]>([]);
+  readonly cart = signal<CartLine[]>([]);
+  readonly heldCarts = signal<HeldCart[]>([]);
+  readonly checkoutOpen = signal(false);
+  readonly lastReceipt = signal<SaleOrderDto | null>(null);
+
+  barcodeQuery = '';
+  openingCash = 50;
+  countedCash = 50;
+  orderDiscount = 0;
+  paymentMethod: 'CASH' | 'KHQR' | 'BANK_TRANSFER' = 'CASH';
+  amountTendered = 0;
+  branchId = '22222222-2222-2222-2222-222222222221';
+
+  readonly filteredProducts = computed(() => {
+    const q = this.barcodeQuery.trim().toLowerCase();
+    if (!q) return this.products();
+    return this.products().filter(
+      (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode ?? '').includes(q),
+    );
+  });
+
+  readonly grandTotalUsd = computed(() => {
+    const subtotal = this.cart().reduce((sum, l) => sum + l.product.sellingPrice * l.qty - l.lineDiscount, 0);
+    return Math.max(0, Number((subtotal - this.orderDiscount).toFixed(2)));
+  });
+
+  ngOnInit(): void {
+    this.api.getCurrentShift().subscribe({ next: (s) => this.shift.set(s), error: () => {} });
+    this.api.listProducts({ page: 0, size: 50 }).subscribe({ next: (p) => this.products.set(p.content), error: () => {} });
+    this.api.listBranches().subscribe({ next: (b) => { if (b.length) this.branchId = b[0].id; }, error: () => {} });
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeyDown(ev: KeyboardEvent): void {
+    if (ev.key === 'F2') {
+      ev.preventDefault();
+      this.barcodeInput?.nativeElement.focus();
+    } else if (ev.key === 'F6' && this.cart().length > 0) {
+      ev.preventDefault();
+      this.holdCart();
+    } else if (ev.key === 'F9' && this.cart().length > 0 && this.shift()) {
+      ev.preventDefault();
+      this.openCheckout();
+    }
+  }
+
+  openShift(): void {
+    this.api.openShift(this.branchId, Number(this.openingCash), 'USD').subscribe({
+      next: (s) => { this.shift.set(s); this.toast.showSuccess('Shift opened'); },
+      error: () => this.toast.showError('Could not open shift'),
+    });
+  }
+
+  closeShift(): void {
+    this.api.closeShift(Number(this.countedCash)).subscribe({
+      next: (s) => {
+        this.shift.set(null);
+        this.toast.showInfo(`Shift closed. Variance: ${s.variance ?? 0}`);
+      },
+      error: () => this.toast.showError('Could not close shift'),
+    });
+  }
+
+  scanBarcode(): void {
+    const code = this.barcodeQuery.trim();
+    if (!code) return;
+    const localMatch = this.products().find((p) => p.barcode === code || p.sku.toLowerCase() === code.toLowerCase());
+    if (localMatch) {
+      this.addToCart(localMatch);
+      this.barcodeQuery = '';
+      return;
+    }
+    this.api.lookupByBarcode(code).subscribe({
+      next: (p) => {
+        this.addToCart(p);
+        this.barcodeQuery = '';
+      },
+      error: () => this.toast.showWarning(`Barcode not found: ${code}`),
+    });
+  }
+
+  addToCart(product: ProductDto): void {
+    this.cart.update((lines) => {
+      const existing = lines.find((l) => l.product.id === product.id);
+      if (existing) {
+        return lines.map((l) => (l.product.id === product.id ? { ...l, qty: l.qty + 1 } : l));
+      }
+      return [...lines, { product, qty: 1, lineDiscount: 0 }];
+    });
+  }
+
+  adjustQty(productId: string, delta: number): void {
+    this.cart.update((lines) =>
+      lines
+        .map((l) => (l.product.id === productId ? { ...l, qty: l.qty + delta } : l))
+        .filter((l) => l.qty > 0),
+    );
+  }
+
+  holdCart(): void {
+    const snapshot: HeldCart = {
+      id: `${Date.now()}`,
+      label: `Hold #${this.heldCarts().length + 1}`,
+      lines: this.cart(),
+      orderDiscount: this.orderDiscount,
+    };
+    this.heldCarts.update((h) => [snapshot, ...h]);
+    this.cart.set([]);
+    this.orderDiscount = 0;
+    this.toast.showInfo('Cart held');
+  }
+
+  resumeLatestHold(): void {
+    const [latest, ...rest] = this.heldCarts();
+    if (!latest) return;
+    this.cart.set(latest.lines);
+    this.orderDiscount = latest.orderDiscount;
+    this.heldCarts.set(rest);
+  }
+
+  openCheckout(): void {
+    this.amountTendered = this.grandTotalUsd();
+    this.checkoutOpen.set(true);
+  }
+
+  submitSale(): void {
+    const lines = this.cart().map((l) => ({
+      productId: l.product.id,
+      qty: l.qty,
+      lineDiscount: l.lineDiscount,
+      unitPrice: l.product.sellingPrice,
+      unitCost: l.product.costPrice,
+      productName: l.product.name,
+    }));
+    this.api
+      .createSaleOrder({
+        branchId: this.branchId,
+        currency: 'USD',
+        orderDiscount: Number(this.orderDiscount),
+        taxAmount: 0,
+        paymentMethod: this.paymentMethod,
+        lines,
+      })
+      .subscribe({
+        next: (order) => {
+          this.lastReceipt.set(order);
+          this.cart.set([]);
+          this.orderDiscount = 0;
+          this.checkoutOpen.set(false);
+          this.toast.showSuccess(`Sale ${order.saleNumber} submitted (${order.status})`);
+        },
+        error: () => this.toast.showError('Sale checkout failed'),
+      });
+  }
+
+  printReceipt(): void {
+    if (typeof window !== 'undefined') {
+      window.print();
+    }
+  }
+}

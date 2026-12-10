@@ -1,0 +1,18 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, 'Noto Sans Khmer', system-ui, sans-serif; }
+.pos-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; align-items: start; }
+.pos-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1rem; }
+.pos-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.pos-tile { border: 1px solid #cbd5e1; border-radius: 0.75rem; padding: 0.85rem; text-align: left; background: #f8fafc; cursor: pointer; display: flex; flex-direction: column; gap: 0.25rem; }
+.pos-tile:hover { border-color: #0f766e; background: #f0fdfa; }
+.pos-btn { padding: 0.55rem 0.9rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-weight: 600; }
+.pos-btn-primary { background: #0f766e; border-color: #0f766e; color: #ffffff; }
+.pos-btn-warn { background: #b45309; border-color: #b45309; color: #ffffff; }
+.pos-modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: grid; place-items: center; z-index: 2000; }
+.pos-modal { background: #ffffff; border-radius: 0.875rem; padding: 1.25rem; width: min(440px, 92vw); }
+.receipt-80mm { width: 80mm; max-width: 100%; font-family: monospace; font-size: 12px; border: 1px dashed #64748b; padding: 0.75rem; margin: 0.75rem auto; }
+@media print {
+  aside, header, .no-print { display: none !important; }
+  .receipt-80mm { border: none; width: 80mm; margin: 0; }
+}
+@media (max-width: 960px) { .pos-grid { grid-template-columns: 1fr; } }

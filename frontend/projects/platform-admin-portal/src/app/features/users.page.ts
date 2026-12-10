@@ -1,0 +1,65 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { GatewayApiClient, UserProfileDto } from 'api-client';
+import { TranslatePipe } from 'i18n';
+import { ToastService } from 'ui';
+
+@Component({
+  selector: 'app-users-page',
+  standalone: true,
+  imports: [FormsModule, TranslatePipe],
+  template: `
+    <div class="adm-page">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2>{{ 'nav.users' | t }}</h2>
+        <div style="display:flex;gap:0.5rem">
+          <input [(ngModel)]="query" [placeholder]="'common.search' | t" (keyup.enter)="load()" />
+          <button type="button" class="adm-btn" (click)="load()">{{ 'common.search' | t }}</button>
+        </div>
+      </div>
+      <div class="adm-card">
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:0.5rem">Username</th>
+              <th style="text-align:left;padding:0.5rem">Email</th>
+              <th style="text-align:left;padding:0.5rem">{{ 'common.status' | t }}</th>
+              <th style="text-align:left;padding:0.5rem">{{ 'common.actions' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of users(); track u.id) {
+              <tr style="border-top:1px solid #f1f5f9">
+                <td style="padding:0.65rem">{{ u.username }}</td>
+                <td style="padding:0.65rem">{{ u.email }}</td>
+                <td style="padding:0.65rem">{{ u.status }}</td>
+                <td style="padding:0.65rem">
+                  <button type="button" class="adm-btn adm-btn-danger" (click)="disable(u.id)">Disable</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `,
+})
+export class UsersPageComponent implements OnInit {
+  private readonly api = inject(GatewayApiClient);
+  private readonly toast = inject(ToastService);
+  readonly users = signal<UserProfileDto[]>([]);
+  query = '';
+
+  ngOnInit(): void { this.load(); }
+
+  load(): void {
+    this.api.listUsers({ q: this.query || undefined }).subscribe({ next: (r) => this.users.set(r.content), error: () => {} });
+  }
+
+  disable(id: string): void {
+    this.api.adminDisableUser(id).subscribe({
+      next: () => { this.toast.showWarning('User disabled'); this.load(); },
+      error: () => this.toast.showError('Failed to disable user'),
+    });
+  }
+}

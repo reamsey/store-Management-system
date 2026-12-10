@@ -1,0 +1,8 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, 'Noto Sans Khmer', system-ui, sans-serif; }
+.adm-page { display: flex; flex-direction: column; gap: 1.25rem; }
+.adm-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1.25rem; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; }
+.adm-btn { padding: 0.45rem 0.85rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-weight: 600; }
+.adm-btn-primary { background: #0f766e; border-color: #0f766e; color: #ffffff; }
+.adm-btn-danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }
