@@ -13,7 +13,7 @@ Inventory of all Store Management SaaS backend services, ports, and dedicated Po
 
 | Service | Port | Database (`user`) | Config File | Description | Status |
 | --- | --- | --- | --- | --- | --- |
-| `user` | `8096` | `user_db` (`user_svc`) | `config-repo/user.yml` | User profile and account management | Planned |
+| `user` | `8096` | `user_db` (`user_svc`) | `config-repo/user.yml` | User profiles, branch assignments, and Keycloak lifecycle | Implemented |
 | `access-control` | `8082` | `access_control_db` (`access_control_svc`) | `config-repo/access-control.yml` | Roles, permissions, and branch assignments | Planned |
 | `business` | `8083` | `business_db` (`business_svc`) | `config-repo/business.yml` | Store tenant registration, branch management, settings, and platform admin lifecycle | Implemented |
 | `subscription` | `8084` | `subscription_db` (`subscription_svc`) | `config-repo/subscription.yml` | SaaS plans, quotas, and subscriptions | Planned |

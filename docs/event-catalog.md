@@ -12,3 +12,5 @@ Kafka events published and consumed across the Store Management SaaS microservic
 | `business.events` | `business.suspended.v1` | `1` | `business` | `access-control`, `subscription`, `notification` | Emitted when a platform admin suspends a business |
 | `business.events` | `business.activated.v1` | `1` | `business` | `access-control`, `subscription`, `notification` | Emitted when a platform admin activates a business |
 | `business.events` | `branch.created.v1` | `1` | `business` | `inventory`, `sales`, `reporting` | Emitted when a branch is created for a business |
+| `user.events` | `user.created.v1` | `1` | `user` | `access-control`, `notification` | Emitted when a user profile and Keycloak account are created |
+| `user.events` | `user.disabled.v1` | `1` | `user` | `access-control`, `notification` | Emitted when a user account is disabled |

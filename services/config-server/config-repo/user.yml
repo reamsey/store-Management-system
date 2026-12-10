@@ -4,7 +4,7 @@ server:
 platform:
   openapi:
     title: User Service API
-    description: User profile and account management API
+    description: User profiles, branch assignments, and Keycloak account lifecycle management
 
 ---
 spring:

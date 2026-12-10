@@ -1,0 +1,90 @@
+server:
+  port: 8096
+
+spring:
+  application:
+    name: user
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/user_db
+    username: ${POSTGRES_USER:user_svc}
+    password: ${SERVICE_DB_PASSWORD:store_saas_dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/store-saas}
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        service-name: ${spring.application.name}
+        prefer-ip-address: true
+        health-check-path: /actuator/health
+        health-check-interval: 15s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+
+platform:
+  openapi:
+    title: User Service API
+    description: User profiles, branch assignments, and Keycloak account lifecycle management
+    version: v1
+
+user:
+  kafka:
+    topic: user.events
+  keycloak:
+    enabled: true
+    server-url: ${KEYCLOAK_SERVER_URL:http://localhost:8180}
+    realm: store-saas
+    admin-realm: master
+    client-id: admin-cli
+    username: ${KEYCLOAK_ADMIN:admin}
+    password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/user_db
+  kafka:
+    bootstrap-servers: kafka:29092
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak:8080/realms/store-saas
+  cloud:
+    consul:
+      host: consul
+user:
+  keycloak:
+    server-url: http://keycloak:8080
