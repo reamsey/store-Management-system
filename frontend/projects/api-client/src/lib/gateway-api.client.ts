@@ -89,7 +89,9 @@ export class GatewayApiClient {
 
   lookupByBarcode(barcode: string): Observable<ProductDto> {
     return this.unwrap(
-      this.http.get<ApiResponse<ProductDto>>(this.url('product-service', `/v1/barcodes/${encodeURIComponent(barcode)}`)),
+      this.http.get<ApiResponse<ProductDto>>(this.url('product-service', '/v1/barcodes/lookup'), {
+        params: new HttpParams().set('code', barcode),
+      }),
     );
   }
 
@@ -189,7 +191,9 @@ export class GatewayApiClient {
 
   // Sales & POS
   getCurrentShift(): Observable<CashierShiftDto | null> {
-    return this.unwrap(this.http.get<ApiResponse<CashierShiftDto | null>>(this.url('sales', '/v1/sales/shifts/current')));
+    return this.unwrap(this.http.get<ApiResponse<PageResponse<CashierShiftDto>>>(this.url('sales', '/v1/sales/shifts'))).pipe(
+      map((page) => page.content.find((s) => s.status === 'OPEN') ?? null),
+    );
   }
 
   openShift(branchId: string, openingCash: number, currency: 'USD' | 'KHR'): Observable<CashierShiftDto> {
@@ -202,9 +206,9 @@ export class GatewayApiClient {
     );
   }
 
-  closeShift(countedCash: number): Observable<CashierShiftDto> {
+  closeShift(shiftId: string, countedCash: number): Observable<CashierShiftDto> {
     return this.unwrap(
-      this.http.post<ApiResponse<CashierShiftDto>>(this.url('sales', '/v1/sales/shifts/current/close'), { countedCash }),
+      this.http.post<ApiResponse<CashierShiftDto>>(this.url('sales', `/v1/sales/shifts/${shiftId}/close`), { countedCash }),
     );
   }
 

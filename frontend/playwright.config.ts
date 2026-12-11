@@ -7,6 +7,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: process.env['E2E_OWNER_URL'] ?? 'http://localhost:4200',
+    channel: 'chrome',
+    headless: true,
     trace: 'on-first-retry',
   },
 });

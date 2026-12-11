@@ -122,6 +122,7 @@ export class PurchasesPageComponent implements OnInit {
                   purchaseOrderId: po.id,
                   branchId: this.branchId,
                   locationId: this.locationId,
+                  confirmImmediately: true,
                   lines: [{ productId: this.productId, qtyReceived: Number(this.qty), unitCost: Number(this.unitCost) }],
                 })
                 .subscribe({

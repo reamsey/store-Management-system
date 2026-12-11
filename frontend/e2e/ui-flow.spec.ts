@@ -9,9 +9,10 @@ test.describe('StoreSaaS Portals UI Smoke & Navigation Flows', () => {
   test.skip(!UI_E2E, 'Set E2E_UI=true when ng serve apps (4200/4201/4202) are running');
 
   test('Owner Portal, POS App, and Admin Portal render role-scoped navigation and switch Khmer/USD-KHR', async ({
-    page,
+    browser,
   }) => {
-    await page.addInitScript(() => {
+    const ownerCtx = await browser.newContext();
+    await ownerCtx.addInitScript(() => {
       (window as unknown as Record<string, unknown>)['__STORESAAS_TEST_AUTH__'] = {
         token: 'e2e-owner-token',
         user: {
@@ -25,13 +26,15 @@ test.describe('StoreSaaS Portals UI Smoke & Navigation Flows', () => {
         permissions: ['*'],
       };
     });
+    const ownerPage = await ownerCtx.newPage();
+    await ownerPage.goto(OWNER_URL);
+    await expect(ownerPage.getByRole('heading', { name: 'Store Owner Portal' })).toBeVisible();
+    await ownerPage.getByRole('button', { name: 'ខ្មែរ' }).click();
+    await expect(ownerPage.getByRole('link', { name: 'ផលិតផល' })).toBeVisible();
+    await ownerCtx.close();
 
-    await page.goto(OWNER_URL);
-    await expect(page.getByText('Store Owner Portal')).toBeVisible();
-    await page.getByRole('button', { name: 'ខ្មែរ' }).click();
-    await expect(page.getByText('ផលិតផល')).toBeVisible();
-
-    await page.addInitScript(() => {
+    const posCtx = await browser.newContext();
+    await posCtx.addInitScript(() => {
       (window as unknown as Record<string, unknown>)['__STORESAAS_TEST_AUTH__'] = {
         token: 'e2e-pos-token',
         user: {
@@ -45,10 +48,13 @@ test.describe('StoreSaaS Portals UI Smoke & Navigation Flows', () => {
         permissions: ['sales:write'],
       };
     });
-    await page.goto(POS_URL);
-    await expect(page.getByText('POS Terminal')).toBeVisible();
+    const posPage = await posCtx.newPage();
+    await posPage.goto(POS_URL);
+    await expect(posPage.getByRole('heading', { name: 'POS Terminal' })).toBeVisible();
+    await posCtx.close();
 
-    await page.addInitScript(() => {
+    const adminCtx = await browser.newContext();
+    await adminCtx.addInitScript(() => {
       (window as unknown as Record<string, unknown>)['__STORESAAS_TEST_AUTH__'] = {
         token: 'e2e-admin-token',
         user: {
@@ -62,7 +68,9 @@ test.describe('StoreSaaS Portals UI Smoke & Navigation Flows', () => {
         permissions: ['*'],
       };
     });
-    await page.goto(ADMIN_URL);
-    await expect(page.getByText('Platform Admin Portal')).toBeVisible();
+    const adminPage = await adminCtx.newPage();
+    await adminPage.goto(ADMIN_URL);
+    await expect(adminPage.getByRole('heading', { name: 'Platform Admin Portal' })).toBeVisible();
+    await adminCtx.close();
   });
 });

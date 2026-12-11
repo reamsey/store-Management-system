@@ -238,7 +238,9 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   closeShift(): void {
-    this.api.closeShift(Number(this.countedCash)).subscribe({
+    const active = this.shift();
+    if (!active) return;
+    this.api.closeShift(active.id, Number(this.countedCash)).subscribe({
       next: (s) => {
         this.shift.set(null);
         this.toast.showInfo(`Shift closed. Variance: ${s.variance ?? 0}`);
@@ -314,15 +316,15 @@ export class PosTerminalPageComponent implements OnInit {
       productId: l.product.id,
       qty: l.qty,
       lineDiscount: l.lineDiscount,
-      unitPrice: l.product.sellingPrice,
-      unitCost: l.product.costPrice,
-      productName: l.product.name,
+      fallbackUnitPrice: l.product.sellingPrice,
+      fallbackUnitCost: l.product.costPrice,
+      fallbackProductName: l.product.name,
     }));
     this.api
       .createSaleOrder({
         branchId: this.branchId,
         currency: 'USD',
-        orderDiscount: Number(this.orderDiscount),
+        orderDiscountAmount: Number(this.orderDiscount),
         taxAmount: 0,
         paymentMethod: this.paymentMethod,
         lines,
