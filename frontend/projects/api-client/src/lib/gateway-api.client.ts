@@ -9,6 +9,7 @@ import {
   BusinessDto,
   CashierShiftDto,
   CategoryDto,
+  CreateCatalogProductInput,
   CustomerDto,
   DashboardSummary,
   NotificationDto,
@@ -19,6 +20,7 @@ import {
   ProductDto,
   ProfitReport,
   PurchaseOrderDto,
+  RawBackendProduct,
   RoleDto,
   SaleOrderDto,
   StockBalanceDto,
@@ -27,6 +29,7 @@ import {
   SupplierDto,
   UserProfileDto,
 } from './models';
+import { of, switchMap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class GatewayApiClient {
@@ -76,23 +79,152 @@ export class GatewayApiClient {
 
   // Products
   listProducts(params?: PageParams): Observable<PageResponse<ProductDto>> {
+    let httpParams = this.pageParams(params);
+    if (params?.q) {
+      httpParams = httpParams.set('query', params.q);
+    }
     return this.unwrap(
-      this.http.get<ApiResponse<PageResponse<ProductDto>>>(this.url('product-service', '/v1/products'), {
-        params: this.pageParams(params),
+      this.http.get<ApiResponse<PageResponse<RawBackendProduct>>>(this.url('product-service', '/v1/products'), {
+        params: httpParams,
+      }),
+    ).pipe(
+      map((res) => ({
+        ...res,
+        content: res.content.map((p) => this.normalizeProduct(p)),
+      })),
+    );
+  }
+
+  createCategory(name: string, slug?: string): Observable<CategoryDto> {
+    return this.unwrap(
+      this.http.post<ApiResponse<CategoryDto>>(this.url('product-service', '/v1/categories'), {
+        name,
+        slug: slug ?? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        active: true,
       }),
     );
   }
 
   createProduct(body: Partial<ProductDto>): Observable<ProductDto> {
-    return this.unwrap(this.http.post<ApiResponse<ProductDto>>(this.url('product-service', '/v1/products'), body));
+    return this.unwrap(
+      this.http.post<ApiResponse<RawBackendProduct>>(this.url('product-service', '/v1/products'), body),
+    ).pipe(map((p) => this.normalizeProduct(p)));
+  }
+
+  createCatalogProduct(input: CreateCatalogProductInput): Observable<ProductDto> {
+    const currency = input.currency ?? 'USD';
+    return this.unwrap(
+      this.http.post<ApiResponse<RawBackendProduct>>(this.url('product-service', '/v1/products'), {
+        name: input.name,
+        categoryId: input.categoryId,
+        active: true,
+      }),
+    ).pipe(
+      switchMap((product) =>
+        this.unwrap(
+          this.http.post<ApiResponse<{ id: string; sku: string; name: string }>>(
+            this.url('product-service', '/v1/variants'),
+            { productId: product.id, sku: input.sku, name: input.name, active: true },
+          ),
+        ).pipe(
+          switchMap((variant) => {
+            const createBarcode$: Observable<unknown> = input.barcode
+              ? this.unwrap(
+                  this.http.post<ApiResponse<{ code: string }>>(this.url('product-service', '/v1/barcodes'), {
+                    variantId: variant.id,
+                    code: input.barcode,
+                    format: 'EAN13',
+                    primaryBarcode: true,
+                  }),
+                )
+              : of(null);
+
+            return createBarcode$.pipe(
+              switchMap(() =>
+                this.unwrap(
+                  this.http.post<ApiResponse<unknown>>(this.url('product-service', '/v1/prices'), {
+                    variantId: variant.id,
+                    sellingPrice: input.sellingPrice,
+                    costPrice: input.costPrice,
+                    currency,
+                    active: true,
+                  }),
+                ),
+              ),
+              map(
+                (): ProductDto => ({
+                  id: product.id,
+                  variantId: variant.id,
+                  sku: variant.sku,
+                  name: product.name,
+                  barcode: input.barcode,
+                  categoryId: product.categoryId,
+                  costPrice: input.costPrice,
+                  sellingPrice: input.sellingPrice,
+                  currency,
+                  active: true,
+                }),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
   }
 
   lookupByBarcode(barcode: string): Observable<ProductDto> {
     return this.unwrap(
-      this.http.get<ApiResponse<ProductDto>>(this.url('product-service', '/v1/barcodes/lookup'), {
+      this.http.get<
+        ApiResponse<{
+          productId: string;
+          productName: string;
+          variantId: string;
+          sku: string;
+          barcode: string;
+          active: boolean;
+          prices?: Array<{ sellingPrice: number; costPrice: number; currency: 'USD' | 'KHR'; active?: boolean }>;
+        }>
+      >(this.url('product-service', '/v1/barcodes/lookup'), {
         params: new HttpParams().set('code', barcode),
       }),
+    ).pipe(
+      map((res) => {
+        const price = res.prices?.find((p) => p.active !== false) ?? res.prices?.[0];
+        return {
+          id: res.productId,
+          variantId: res.variantId,
+          sku: res.sku,
+          name: res.productName,
+          barcode: res.barcode,
+          costPrice: Number(price?.costPrice ?? 0),
+          sellingPrice: Number(price?.sellingPrice ?? 0),
+          currency: price?.currency ?? 'USD',
+          active: res.active,
+        };
+      }),
     );
+  }
+
+  private normalizeProduct(raw: RawBackendProduct): ProductDto {
+    const primaryVariant = raw.variants?.[0];
+    const primaryPrice =
+      primaryVariant?.prices?.find((p) => p.active !== false) ?? primaryVariant?.prices?.[0];
+    const primaryBarcode =
+      primaryVariant?.barcodes?.find((b) => b.primaryBarcode) ?? primaryVariant?.barcodes?.[0];
+    return {
+      id: raw.id,
+      variantId: primaryVariant?.id,
+      sku: primaryVariant?.sku ?? raw.sku ?? '-',
+      name: raw.name,
+      barcode: primaryBarcode?.code ?? raw.barcode,
+      categoryId: raw.categoryId,
+      brandId: raw.brandId,
+      costPrice: Number(primaryPrice?.costPrice ?? raw.costPrice ?? 0),
+      sellingPrice: Number(primaryPrice?.sellingPrice ?? raw.sellingPrice ?? 0),
+      currency: primaryPrice?.currency ?? raw.currency ?? 'USD',
+      active: raw.active,
+      imageMediaId: raw.primaryImageMediaId,
+    };
   }
 
   listCategories(): Observable<PageResponse<CategoryDto>> {

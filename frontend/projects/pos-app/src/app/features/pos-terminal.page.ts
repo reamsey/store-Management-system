@@ -314,6 +314,7 @@ export class PosTerminalPageComponent implements OnInit {
   submitSale(): void {
     const lines = this.cart().map((l) => ({
       productId: l.product.id,
+      variantId: l.product.variantId,
       qty: l.qty,
       lineDiscount: l.lineDiscount,
       fallbackUnitPrice: l.product.sellingPrice,

@@ -61,7 +61,7 @@ export class PurchasesPageComponent implements OnInit {
   unitCost = 2;
 
   readonly columns: TableColumn<PurchaseOrderDto>[] = [
-    { key: 'poNumber', labelKey: 'PO #' },
+    { key: 'orderNumber', labelKey: 'PO #' },
     { key: 'status', labelKey: 'common.status' },
     { key: 'totalAmount', labelKey: 'common.total' },
     { key: 'currency', labelKey: 'Currency' },
@@ -106,12 +106,19 @@ export class PurchasesPageComponent implements OnInit {
 
   createAndReceive(): void {
     if (!this.supplierId || !this.productId) return;
+    const selectedProduct = this.products().find((p) => p.id === this.productId);
+    const lineItem = {
+      productId: this.productId,
+      variantId: selectedProduct?.variantId,
+      qtyOrdered: Number(this.qty),
+      unitCost: Number(this.unitCost),
+    };
     this.api
       .createPurchaseOrder({
         supplierId: this.supplierId,
         branchId: this.branchId,
         currency: 'USD',
-        lines: [{ productId: this.productId, qtyOrdered: Number(this.qty), unitCost: Number(this.unitCost) }],
+        lines: [lineItem],
       })
       .subscribe({
         next: (po) => {
@@ -123,11 +130,18 @@ export class PurchasesPageComponent implements OnInit {
                   branchId: this.branchId,
                   locationId: this.locationId,
                   confirmImmediately: true,
-                  lines: [{ productId: this.productId, qtyReceived: Number(this.qty), unitCost: Number(this.unitCost) }],
+                  lines: [
+                    {
+                      productId: this.productId,
+                      variantId: selectedProduct?.variantId,
+                      qtyReceived: Number(this.qty),
+                      unitCost: Number(this.unitCost),
+                    },
+                  ],
                 })
                 .subscribe({
                   next: () => {
-                    this.toast.showSuccess(`Goods receipt confirmed for ${po.poNumber}`);
+                    this.toast.showSuccess(`Goods receipt confirmed for ${po.orderNumber}`);
                     this.load();
                   },
                   error: () => this.toast.showError('Goods receipt failed'),
