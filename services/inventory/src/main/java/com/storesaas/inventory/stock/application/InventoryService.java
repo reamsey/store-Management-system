@@ -145,21 +145,65 @@ public class InventoryService {
             String referenceType,
             UUID referenceId,
             List<StockLineMutation> lines) {
-        UUID locationId = resolveOrCreateLocation(branchId, requestedLocationId);
-        for (StockLineMutation line : lines) {
-            StockBalance balance = lockOrCreateBalance(locationId, line.productId(), line.variantId());
-            balance.decrease(line.qty());
-            StockBalance saved = balanceRepository.save(balance);
-            BigDecimal cost = line.unitCost() != null ? line.unitCost() : saved.getAverageUnitCost();
-            recordMovementAndPublish(
-                    saved,
-                    StockMovementType.OUT,
-                    referenceType,
-                    referenceId,
-                    line.qty(),
-                    cost,
-                    "Stock OUT from " + referenceType);
+        if (requestedLocationId != null) {
+            UUID locationId = resolveOrCreateLocation(branchId, requestedLocationId);
+            for (StockLineMutation line : lines) {
+                StockBalance balance = lockOrCreateBalance(locationId, line.productId(), line.variantId());
+                deductBalance(balance, line.qty(), line.unitCost(), referenceType, referenceId);
+            }
+            return;
         }
+
+        for (StockLineMutation line : lines) {
+            List<StockBalance> candidates = balanceRepository.findBranchBalancesForUpdate(
+                    branchId, line.productId(), line.variantId());
+            if (candidates.isEmpty()) {
+                UUID fallbackLocationId = resolveOrCreateLocation(branchId, null);
+                StockBalance balance = lockOrCreateBalance(fallbackLocationId, line.productId(), line.variantId());
+                deductBalance(balance, line.qty(), line.unitCost(), referenceType, referenceId);
+                continue;
+            }
+
+            BigDecimal totalAvailable = candidates.stream()
+                    .map(StockBalance::getAvailable)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (totalAvailable.compareTo(line.qty()) < 0) {
+                candidates.getFirst().decrease(line.qty());
+            }
+
+            BigDecimal remaining = line.qty();
+            for (StockBalance candidate : candidates) {
+                if (remaining.signum() <= 0) {
+                    break;
+                }
+                BigDecimal available = candidate.getAvailable();
+                if (available.signum() <= 0) {
+                    continue;
+                }
+                BigDecimal deductQty = available.min(remaining);
+                deductBalance(candidate, deductQty, line.unitCost(), referenceType, referenceId);
+                remaining = remaining.subtract(deductQty);
+            }
+        }
+    }
+
+    private void deductBalance(
+            StockBalance balance,
+            BigDecimal qty,
+            BigDecimal requestedUnitCost,
+            String referenceType,
+            UUID referenceId) {
+        balance.decrease(qty);
+        StockBalance saved = balanceRepository.save(balance);
+        BigDecimal cost = requestedUnitCost != null ? requestedUnitCost : saved.getAverageUnitCost();
+        recordMovementAndPublish(
+                saved,
+                StockMovementType.OUT,
+                referenceType,
+                referenceId,
+                qty,
+                cost,
+                "Stock OUT from " + referenceType);
     }
 
     @Transactional

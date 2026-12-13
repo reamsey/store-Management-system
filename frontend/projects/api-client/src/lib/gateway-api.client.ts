@@ -385,6 +385,10 @@ export class GatewayApiClient {
     return this.unwrap(this.http.post<ApiResponse<SaleOrderDto>>(this.url('sales', '/v1/sales/orders'), body));
   }
 
+  getSaleOrder(id: string): Observable<SaleOrderDto> {
+    return this.unwrap(this.http.get<ApiResponse<SaleOrderDto>>(this.url('sales', `/v1/sales/orders/${id}`)));
+  }
+
   listSaleOrders(params?: PageParams): Observable<PageResponse<SaleOrderDto>> {
     return this.unwrap(
       this.http.get<ApiResponse<PageResponse<SaleOrderDto>>>(this.url('sales', '/v1/sales/orders'), {

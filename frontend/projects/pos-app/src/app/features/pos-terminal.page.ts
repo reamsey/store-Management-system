@@ -337,9 +337,39 @@ export class PosTerminalPageComponent implements OnInit {
           this.orderDiscount = 0;
           this.checkoutOpen.set(false);
           this.toast.showSuccess(`Sale ${order.saleNumber} submitted (${order.status})`);
+          if (order.status === 'PENDING_PAYMENT') {
+            this.pollOrderCompletion(order.id, 6);
+          } else {
+            this.refreshShift();
+          }
         },
         error: () => this.toast.showError('Sale checkout failed'),
       });
+  }
+
+  private pollOrderCompletion(orderId: string, remainingTries: number): void {
+    if (remainingTries <= 0) {
+      return;
+    }
+    setTimeout(() => {
+      this.api.getSaleOrder(orderId).subscribe({
+        next: (updated) => {
+          if (this.lastReceipt()?.id === orderId) {
+            this.lastReceipt.set(updated);
+          }
+          if (updated.status !== 'PENDING_PAYMENT') {
+            this.refreshShift();
+          } else {
+            this.pollOrderCompletion(orderId, remainingTries - 1);
+          }
+        },
+        error: () => {},
+      });
+    }, 350);
+  }
+
+  private refreshShift(): void {
+    this.api.getCurrentShift().subscribe({ next: (s) => this.shift.set(s), error: () => {} });
   }
 
   printReceipt(): void {

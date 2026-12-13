@@ -139,4 +139,47 @@ class InventoryServiceUnitTest {
         verify(inventoryService, times(1)).recordStockIn(
                 eq(branchId), eq(locationId), eq("GOODS_RECEIPT"), eq(receiptId), any());
     }
+
+    @Test
+    void deductsFromStockedBranchLocationWhenLocationIdIsNull() {
+        WarehouseLocationRepository locationRepo = mock(WarehouseLocationRepository.class);
+        StockBalanceRepository balanceRepo = mock(StockBalanceRepository.class);
+        StockMovementRepository movementRepo = mock(StockMovementRepository.class);
+        StockAdjustmentRepository adjRepo = mock(StockAdjustmentRepository.class);
+        StockTransferRepository transferRepo = mock(StockTransferRepository.class);
+        StockCountRepository countRepo = mock(StockCountRepository.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<KafkaEventPublisher> publisherProvider = mock(ObjectProvider.class);
+
+        InventoryEventPublisher eventPublisher = new InventoryEventPublisher(publisherProvider, "inventory.events");
+        InventoryService service = new InventoryService(
+                locationRepo, balanceRepo, movementRepo, adjRepo, transferRepo, countRepo,
+                mapper, eventPublisher, new BigDecimal("5.000"));
+
+        UUID branchId = UUID.randomUUID();
+        UUID stockedLocationId = UUID.randomUUID();
+        UUID productId = UUID.randomUUID();
+        UUID variantId = UUID.randomUUID();
+
+        StockBalance stocked = new StockBalance();
+        stocked.setId(UUID.randomUUID());
+        stocked.setBusinessId("biz-inv-u2");
+        stocked.setLocationId(stockedLocationId);
+        stocked.setProductId(productId);
+        stocked.setVariantId(variantId);
+        stocked.increase(new BigDecimal("6.000"), new BigDecimal("3.00"));
+
+        when(balanceRepo.findBranchBalancesForUpdate(branchId, productId, variantId))
+                .thenReturn(List.of(stocked));
+        when(balanceRepo.save(any(StockBalance.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        try (var _ = TenantContext.openScope("biz-inv-u2")) {
+            service.recordStockOut(branchId, null, "SALE", UUID.randomUUID(),
+                    List.of(new StockLineMutation(productId, variantId, new BigDecimal("3.000"), null)));
+
+            assertThat(stocked.getOnHand()).isEqualByComparingTo("3.000");
+            assertThat(stocked.getAvailable()).isEqualByComparingTo("3.000");
+            verify(movementRepo, times(1)).save(any(StockMovement.class));
+        }
+    }
 }
