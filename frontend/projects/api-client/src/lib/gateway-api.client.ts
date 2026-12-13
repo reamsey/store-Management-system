@@ -133,14 +133,34 @@ export class GatewayApiClient {
     );
   }
 
-  createCategory(name: string, slug?: string): Observable<CategoryDto> {
+  createCategory(name: string, slug?: string, description?: string): Observable<CategoryDto> {
+    const cleanSlug = slug?.trim() || undefined;
     return this.unwrap(
       this.http.post<ApiResponse<CategoryDto>>(this.url('product-service', '/v1/categories'), {
-        name,
-        slug: slug ?? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        name: name.trim(),
+        slug: cleanSlug,
+        description: description?.trim() || undefined,
         active: true,
       }),
     );
+  }
+
+  updateCategory(
+    id: string,
+    body: { name: string; slug?: string; description?: string; active?: boolean },
+  ): Observable<CategoryDto> {
+    return this.unwrap(
+      this.http.put<ApiResponse<CategoryDto>>(this.url('product-service', `/v1/categories/${id}`), {
+        name: body.name.trim(),
+        slug: body.slug?.trim() || undefined,
+        description: body.description?.trim() || undefined,
+        active: body.active ?? true,
+      }),
+    );
+  }
+
+  deleteCategory(id: string): Observable<void> {
+    return this.http.delete<void>(this.url('product-service', `/v1/categories/${id}`));
   }
 
   createProduct(body: Partial<ProductDto>): Observable<ProductDto> {
@@ -349,7 +369,11 @@ export class GatewayApiClient {
   }
 
   listCategories(): Observable<PageResponse<CategoryDto>> {
-    return this.unwrap(this.http.get<ApiResponse<PageResponse<CategoryDto>>>(this.url('product-service', '/v1/categories')));
+    return this.unwrap(
+      this.http.get<ApiResponse<PageResponse<CategoryDto>>>(this.url('product-service', '/v1/categories'), {
+        params: new HttpParams().set('size', 100),
+      }),
+    );
   }
 
   listBrands(): Observable<PageResponse<BrandDto>> {

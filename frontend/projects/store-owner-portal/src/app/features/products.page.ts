@@ -106,6 +106,64 @@ import { ToastService } from 'ui';
           <button type="button" class="sa-btn" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Next</button>
         </div>
       </div>
+
+      <div class="sa-card">
+        <h3>Categories</h3>
+        <form class="sa-form-grid" style="margin-bottom:0.85rem" (ngSubmit)="saveCategory()">
+          <div class="sa-field">
+            <label>Category Name</label>
+            <input name="categoryName" [(ngModel)]="categoryName" required placeholder="Beverages" />
+          </div>
+          <div class="sa-field">
+            <label>Slug (optional)</label>
+            <input name="categorySlug" [(ngModel)]="categorySlug" placeholder="beverages" />
+          </div>
+          <div class="sa-field">
+            <label>Description</label>
+            <input name="categoryDescription" [(ngModel)]="categoryDescription" placeholder="Drinks & cold bottles" />
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:end">
+            <button type="submit" class="sa-btn sa-btn-primary">
+              {{ editingCategory() ? ('common.save' | t) : ('common.create' | t) }}
+            </button>
+            @if (editingCategory()) {
+              <button type="button" class="sa-btn" (click)="resetCategoryForm()">{{ 'common.cancel' | t }}</button>
+            }
+          </div>
+        </form>
+
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
+            <thead>
+              <tr style="background:#f8fafc;color:#475569;text-align:left">
+                <th style="padding:0.7rem">Name</th>
+                <th style="padding:0.7rem">Slug</th>
+                <th style="padding:0.7rem">Description</th>
+                <th style="padding:0.7rem">{{ 'common.actions' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (categories().length === 0) {
+                <tr>
+                  <td colspan="4" style="padding:1rem;text-align:center;color:#64748b">No categories yet.</td>
+                </tr>
+              } @else {
+                @for (c of categories(); track c.id) {
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:0.7rem">{{ c.name }}</td>
+                    <td style="padding:0.7rem">{{ c.slug || c.code || '-' }}</td>
+                    <td style="padding:0.7rem">{{ c.description || '-' }}</td>
+                    <td style="padding:0.7rem;display:flex;gap:0.4rem">
+                      <button type="button" class="sa-btn" (click)="startEditCategory(c)">{{ 'common.edit' | t }}</button>
+                      <button type="button" class="sa-btn sa-btn-danger" (click)="removeCategory(c)">{{ 'common.delete' | t }}</button>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   `,
 })
@@ -119,6 +177,7 @@ export class ProductsPageComponent implements OnInit {
   readonly page = signal(0);
   readonly totalPages = signal(1);
   readonly editingProduct = signal<ProductDto | null>(null);
+  readonly editingCategory = signal<CategoryDto | null>(null);
 
   searchQuery = '';
   categoryId = '';
@@ -127,6 +186,9 @@ export class ProductsPageComponent implements OnInit {
   barcode = '';
   costPrice = 2;
   sellingPrice = 4.5;
+  categoryName = '';
+  categorySlug = '';
+  categoryDescription = '';
 
   ngOnInit(): void {
     this.loadCategories();
@@ -263,5 +325,76 @@ export class ProductsPageComponent implements OnInit {
   private extractError(err: unknown, fallback: string): string {
     const httpErr = err as { error?: { detail?: string; title?: string; message?: string } };
     return httpErr?.error?.detail || httpErr?.error?.title || httpErr?.error?.message || fallback;
+  }
+
+  startEditCategory(cat: CategoryDto): void {
+    this.editingCategory.set(cat);
+    this.categoryName = cat.name;
+    this.categorySlug = cat.slug ?? cat.code ?? '';
+    this.categoryDescription = cat.description ?? '';
+  }
+
+  resetCategoryForm(): void {
+    this.editingCategory.set(null);
+    this.categoryName = '';
+    this.categorySlug = '';
+    this.categoryDescription = '';
+  }
+
+  saveCategory(): void {
+    if (!this.categoryName.trim()) {
+      return;
+    }
+    const editing = this.editingCategory();
+    if (editing) {
+      this.api
+        .updateCategory(editing.id, {
+          name: this.categoryName.trim(),
+          slug: this.categorySlug.trim() || undefined,
+          description: this.categoryDescription.trim() || undefined,
+          active: editing.active ?? true,
+        })
+        .subscribe({
+          next: () => {
+            this.toast.showSuccess('Category updated');
+            this.resetCategoryForm();
+            this.loadCategories();
+          },
+          error: (err) => this.toast.showError(this.extractError(err, 'Failed to update category')),
+        });
+      return;
+    }
+
+    this.api
+      .createCategory(
+        this.categoryName.trim(),
+        this.categorySlug.trim() || undefined,
+        this.categoryDescription.trim() || undefined,
+      )
+      .subscribe({
+        next: (created) => {
+          this.toast.showSuccess('Category created');
+          this.categoryId = created.id;
+          this.resetCategoryForm();
+          this.loadCategories();
+        },
+        error: (err) => this.toast.showError(this.extractError(err, 'Failed to create category')),
+      });
+  }
+
+  removeCategory(cat: CategoryDto): void {
+    this.api.deleteCategory(cat.id).subscribe({
+      next: () => {
+        this.toast.showWarning(`Deleted category ${cat.name}`);
+        if (this.editingCategory()?.id === cat.id) {
+          this.resetCategoryForm();
+        }
+        if (this.categoryId === cat.id) {
+          this.categoryId = '';
+        }
+        this.loadCategories();
+      },
+      error: (err) => this.toast.showError(this.extractError(err, 'Failed to delete category')),
+    });
   }
 }

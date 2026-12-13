@@ -125,8 +125,11 @@ export interface UpdateCatalogProductInput {
 
 export interface CategoryDto {
   id: string;
-  code: string;
+  code?: string;
+  slug?: string;
   name: string;
+  description?: string;
+  active?: boolean;
 }
 
 export interface BrandDto {
