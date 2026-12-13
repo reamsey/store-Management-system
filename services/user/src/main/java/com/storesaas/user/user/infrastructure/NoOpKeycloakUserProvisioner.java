@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -36,5 +37,10 @@ public class NoOpKeycloakUserProvisioner implements KeycloakUserProvisioner {
     @Override
     public void deleteUser(String keycloakUserId) {
         log.debug("Keycloak disabled; ignoring deleteUser({})", keycloakUserId);
+    }
+
+    @Override
+    public List<KeycloakUserSnapshot> listUsersByBusinessId(String businessId) {
+        return List.of();
     }
 }

@@ -15,6 +15,7 @@ import { DataTableComponent, TableColumn, ToastService } from 'ui';
         <div style="display:flex;gap:0.5rem">
           <input [(ngModel)]="searchQuery" [placeholder]="'common.search' | t" (keyup.enter)="loadUsers()" />
           <button type="button" class="sa-btn" (click)="loadUsers()">{{ 'common.search' | t }}</button>
+          <button type="button" class="sa-btn" (click)="syncUsers()">Sync Keycloak Users</button>
           <button type="button" class="sa-btn" (click)="seedDefaults()">Seed Default Roles</button>
         </div>
       </div>
@@ -50,7 +51,18 @@ import { DataTableComponent, TableColumn, ToastService } from 'ui';
         @if (editingUserId() === null) {
           <div class="sa-field">
             <label>Password</label>
-            <input name="password" type="password" [(ngModel)]="password" minlength="8" placeholder="Password123!" />
+            <div style="display:flex;gap:0.35rem;align-items:center">
+              <input
+                name="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                [(ngModel)]="password"
+                minlength="8"
+                placeholder="Password123!"
+                style="flex:1;min-width:0" />
+              <button type="button" class="sa-btn" (click)="showPassword.set(!showPassword())">
+                {{ showPassword() ? 'Hide' : 'Show' }}
+              </button>
+            </div>
           </div>
         }
         <div class="sa-field">
@@ -141,6 +153,7 @@ export class StaffPageComponent implements OnInit {
   readonly assignments = signal<RoleAssignmentDto[]>([]);
   readonly loading = signal(false);
   readonly editingUserId = signal<string | null>(null);
+  readonly showPassword = signal(false);
 
   searchQuery = '';
   username = '';
@@ -163,7 +176,7 @@ export class StaffPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadRoles(true);
-    this.loadUsers();
+    this.loadUsers(true);
     this.loadAssignments();
   }
 
@@ -172,14 +185,39 @@ export class StaffPageComponent implements OnInit {
     return dynamic.length ? Array.from(new Set([...dynamic, ...this.defaultRoles])) : this.defaultRoles;
   }
 
-  loadUsers(): void {
+  loadUsers(autoSyncIfEmpty = false): void {
     this.loading.set(true);
-    this.api.listUsers({ q: this.searchQuery.trim() || undefined, size: 50 }).subscribe({
+    const trimmed = this.searchQuery.trim();
+    this.api.listUsers({ q: trimmed || undefined, size: 50 }).subscribe({
       next: (r) => {
-        this.users.set(r.content);
-        this.loading.set(false);
+        const storeStaff = r.content.filter((u) => !u.platformAdmin);
+        if (storeStaff.length === 0 && autoSyncIfEmpty && !trimmed) {
+          this.syncUsers(true);
+        } else {
+          this.users.set(storeStaff);
+          this.loading.set(false);
+        }
       },
       error: () => this.loading.set(false),
+    });
+  }
+
+  syncUsers(silent = false): void {
+    this.loading.set(true);
+    this.api.syncKeycloakUsers().subscribe({
+      next: (synced) => {
+        this.users.set(synced.filter((u) => !u.platformAdmin));
+        this.loading.set(false);
+        if (!silent) {
+          this.toast.showSuccess(`Synced ${synced.length} user(s) from Keycloak`);
+        }
+      },
+      error: () => {
+        this.loading.set(false);
+        if (!silent) {
+          this.toast.showError('Failed to sync Keycloak users');
+        }
+      },
     });
   }
 
@@ -240,6 +278,7 @@ export class StaffPageComponent implements OnInit {
     this.email = '';
     this.phone = '';
     this.password = 'Password123!';
+    this.showPassword.set(false);
     this.selectedRoleCode = 'CASHIER';
   }
 

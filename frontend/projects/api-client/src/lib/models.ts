@@ -276,6 +276,7 @@ export interface UserProfileDto {
   name: string;
   fullName?: string;
   phone?: string;
+  platformAdmin?: boolean;
   status: string;
   roleCode?: string;
 }

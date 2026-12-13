@@ -512,6 +512,10 @@ export class GatewayApiClient {
     return this.http.delete<void>(this.url('user', `/v1/users/${id}`));
   }
 
+  syncKeycloakUsers(): Observable<UserProfileDto[]> {
+    return this.unwrap(this.http.post<ApiResponse<UserProfileDto[]>>(this.url('user', '/v1/users/sync-keycloak'), {}));
+  }
+
   // Platform Admin
   adminListBusinesses(params?: PageParams): Observable<PageResponse<BusinessDto>> {
     return this.unwrap(

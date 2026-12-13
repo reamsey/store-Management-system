@@ -15,6 +15,7 @@ import { ToastService } from 'ui';
         <div style="display:flex;gap:0.5rem">
           <input [(ngModel)]="query" [placeholder]="'common.search' | t" (keyup.enter)="load()" />
           <button type="button" class="adm-btn" (click)="load()">{{ 'common.search' | t }}</button>
+          <button type="button" class="adm-btn" (click)="sync()">Sync Keycloak Users</button>
         </div>
       </div>
       <div class="adm-card">
@@ -59,10 +60,36 @@ export class UsersPageComponent implements OnInit {
   readonly users = signal<UserProfileDto[]>([]);
   query = '';
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void { this.load(true); }
 
-  load(): void {
-    this.api.listUsers({ q: this.query || undefined }).subscribe({ next: (r) => this.users.set(r.content), error: () => {} });
+  load(autoSyncIfEmpty = false): void {
+    const trimmed = this.query.trim();
+    this.api.listUsers({ q: trimmed || undefined }).subscribe({
+      next: (r) => {
+        if (r.content.length === 0 && autoSyncIfEmpty && !trimmed) {
+          this.sync(true);
+        } else {
+          this.users.set(r.content);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  sync(silent = false): void {
+    this.api.syncKeycloakUsers().subscribe({
+      next: (synced) => {
+        this.users.set(synced);
+        if (!silent) {
+          this.toast.showSuccess(`Synced ${synced.length} user(s) from Keycloak`);
+        }
+      },
+      error: () => {
+        if (!silent) {
+          this.toast.showError('Failed to sync Keycloak users');
+        }
+      },
+    });
   }
 
   disable(id: string): void {

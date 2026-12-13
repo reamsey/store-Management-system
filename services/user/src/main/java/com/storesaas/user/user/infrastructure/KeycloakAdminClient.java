@@ -17,9 +17,12 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -150,6 +153,110 @@ public class KeycloakAdminClient implements KeycloakUserProvisioner {
             throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
                     "Failed to delete Keycloak user: " + ex.getMessage());
         }
+    }
+
+    @Override
+    public List<KeycloakUserSnapshot> listUsersByBusinessId(String businessId) {
+        try {
+            String adminToken = fetchAdminToken();
+            List<Map<String, Object>> users = restClient.get()
+                    .uri("/admin/realms/{realm}/users?max=200", properties.getRealm())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            if (users == null || users.isEmpty()) {
+                return List.of();
+            }
+
+            List<KeycloakUserSnapshot> snapshots = new ArrayList<>();
+            for (Map<String, Object> rawUser : users) {
+                Map<?, ?> attrs = rawUser.get("attributes") instanceof Map<?, ?> m ? m : Map.of();
+                List<String> attrBusinessIds = extractAttributeList(attrs.get("business_id"));
+                if (!attrBusinessIds.contains(businessId)) {
+                    continue;
+                }
+                String kcId = stringValue(rawUser.get("id"));
+                String username = stringValue(rawUser.get("username"));
+                if (kcId == null || username == null) {
+                    continue;
+                }
+                String email = stringValue(rawUser.get("email"));
+                if (email == null) {
+                    email = username + "@storesaas.local";
+                }
+                String firstName = stringValue(rawUser.get("firstName"));
+                String lastName = stringValue(rawUser.get("lastName"));
+                String fullName = (Objects.toString(firstName, "") + " " + Objects.toString(lastName, "")).trim();
+                if (fullName.isEmpty()) {
+                    fullName = username;
+                }
+                boolean enabled = !(rawUser.get("enabled") instanceof Boolean b) || b;
+                String roleCode = fetchPrimaryRealmRole(adminToken, kcId);
+                List<UUID> branchIds = extractBranchIds(attrs.get("branch_ids"));
+                snapshots.add(new KeycloakUserSnapshot(kcId, username, fullName, email, enabled, roleCode, branchIds));
+            }
+            return snapshots;
+        } catch (RestClientException ex) {
+            throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
+                    "Failed to list Keycloak users: " + ex.getMessage());
+        }
+    }
+
+    private String fetchPrimaryRealmRole(String adminToken, String keycloakUserId) {
+        List<Map<String, Object>> roles = restClient.get()
+                .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.getRealm(), keycloakUserId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+        if (roles == null) {
+            return null;
+        }
+        String fallback = null;
+        for (Map<String, Object> r : roles) {
+            String name = stringValue(r.get("name"));
+            if (name == null) {
+                continue;
+            }
+            String upper = name.toUpperCase(Locale.ROOT);
+            if (MANAGED_REALM_ROLES.contains(upper) || "PLATFORM_ADMIN".equals(upper)) {
+                return upper;
+            }
+            if (!name.startsWith("default-roles-")
+                    && !"offline_access".equalsIgnoreCase(name)
+                    && !"uma_authorization".equalsIgnoreCase(name)
+                    && fallback == null) {
+                fallback = upper;
+            }
+        }
+        return fallback;
+    }
+
+    private static List<String> extractAttributeList(Object rawValue) {
+        if (rawValue instanceof List<?> list) {
+            return list.stream().map(KeycloakAdminClient::stringValue).filter(Objects::nonNull).toList();
+        }
+        String single = stringValue(rawValue);
+        return single != null ? List.of(single) : List.of();
+    }
+
+    private static List<UUID> extractBranchIds(Object rawValue) {
+        List<UUID> result = new ArrayList<>();
+        for (String val : extractAttributeList(rawValue)) {
+            try {
+                result.add(UUID.fromString(val));
+            } catch (IllegalArgumentException ignored) {
+                // Skip non-UUID attributes
+            }
+        }
+        return result;
+    }
+
+    private static String stringValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String str = value.toString().trim();
+        return str.isEmpty() ? null : str;
     }
 
     private void syncRealmRole(String adminToken, String keycloakUserId, String roleCode) {

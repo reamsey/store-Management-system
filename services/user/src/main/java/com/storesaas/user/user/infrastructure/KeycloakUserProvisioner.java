@@ -16,6 +16,18 @@ public interface KeycloakUserProvisioner {
 
     void deleteUser(String keycloakUserId);
 
+    List<KeycloakUserSnapshot> listUsersByBusinessId(String businessId);
+
+    record KeycloakUserSnapshot(
+            String keycloakUserId,
+            String username,
+            String name,
+            String email,
+            boolean enabled,
+            String roleCode,
+            List<UUID> branchIds) {
+    }
+
     record CreateKeycloakUserCommand(
             String businessId,
             String username,

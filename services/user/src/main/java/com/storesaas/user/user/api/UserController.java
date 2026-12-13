@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -105,5 +106,12 @@ public class UserController {
     @Operation(summary = "Delete user profile and remove Keycloak account")
     public void delete(@PathVariable UUID id) {
         userService.delete(id);
+    }
+
+    @PostMapping("/sync-keycloak")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'PLATFORM_ADMIN')")
+    @Operation(summary = "Import existing Keycloak realm users for the current business into user profiles")
+    public ApiResponse<List<UserResponse>> syncKeycloak() {
+        return ApiResponse.ok(userService.syncFromKeycloak());
     }
 }

@@ -1,6 +1,7 @@
 package com.storesaas.user;
 
 import com.storesaas.user.user.infrastructure.KeycloakUserProvisioner;
+import com.storesaas.user.user.infrastructure.KeycloakUserProvisioner.KeycloakUserSnapshot;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +15,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -194,6 +196,22 @@ class UserWebTest {
 
         mockMvc.perform(get("/v1/users/{id}", userId).with(ownerBiz1))
                 .andExpect(status().isNotFound());
+
+        when(keycloakProvisioner.listUsersByBusinessId("biz-u-web-1")).thenReturn(List.of(
+                new KeycloakUserSnapshot("kc-owner-1", "owner", "Sokha Owner", "owner@store.kh", true, "OWNER", List.of(branch1)),
+                new KeycloakUserSnapshot("kc-cashier-2", "cashier", "Bopha Cashier", "cashier@store.kh", true, "CASHIER", List.of(branch1))
+        ));
+
+        mockMvc.perform(post("/v1/users/sync-keycloak").with(ownerBiz1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].roleCode").value("OWNER"))
+                .andExpect(jsonPath("$.data[1].roleCode").value("CASHIER"));
+
+        // Re-running sync is idempotent
+        mockMvc.perform(post("/v1/users/sync-keycloak").with(ownerBiz1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
     }
 
     private String extractId(MvcResult result) throws Exception {

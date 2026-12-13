@@ -18,11 +18,13 @@ import com.storesaas.user.user.domain.UserProfileRepository;
 import com.storesaas.user.user.domain.UserStatus;
 import com.storesaas.user.user.infrastructure.KeycloakUserProvisioner;
 import com.storesaas.user.user.infrastructure.KeycloakUserProvisioner.CreateKeycloakUserCommand;
+import com.storesaas.user.user.infrastructure.KeycloakUserProvisioner.KeycloakUserSnapshot;
 import com.storesaas.user.user.infrastructure.UserEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -210,6 +212,44 @@ public class UserService {
         keycloakProvisioner.setUserEnabled(user.getKeycloakUserId(), true);
         user.setStatus(UserStatus.ACTIVE);
         return toResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public List<UserResponse> syncFromKeycloak() {
+        String businessId = TenantContext.requireBusinessId();
+        List<KeycloakUserSnapshot> kcUsers = keycloakProvisioner.listUsersByBusinessId(businessId);
+        List<UserResponse> synced = new ArrayList<>();
+        for (KeycloakUserSnapshot kcUser : kcUsers) {
+            String username = kcUser.username().trim().toLowerCase(Locale.ROOT);
+            String email = kcUser.email().trim().toLowerCase(Locale.ROOT);
+            String roleCode = normalizeRoleCode(kcUser.roleCode());
+            var existingOpt = userRepository.findByKeycloakUserId(kcUser.keycloakUserId());
+            if (existingOpt.isPresent()) {
+                UserProfile existing = existingOpt.get();
+                if (existing.getRoleCode() == null && roleCode != null) {
+                    existing.setRoleCode(roleCode);
+                    existing = userRepository.save(existing);
+                }
+                synced.add(toResponse(existing));
+                continue;
+            }
+            if (userRepository.existsGloballyByUsername(username) || userRepository.existsGloballyByEmail(email)) {
+                continue;
+            }
+            UserProfile created = new UserProfile();
+            created.setKeycloakUserId(kcUser.keycloakUserId());
+            created.setUsername(username);
+            created.setName(kcUser.name().trim());
+            created.setEmail(email);
+            created.setPlatformAdmin("PLATFORM_ADMIN".equalsIgnoreCase(roleCode));
+            created.setStatus(kcUser.enabled() ? UserStatus.ACTIVE : UserStatus.DISABLED);
+            created.setRoleCode(roleCode);
+            UserProfile saved = userRepository.save(created);
+            List<UUID> distinctBranchIds = normalizeBranchIds(kcUser.branchIds(), null);
+            List<BranchAssignmentResponse> assignments = saveBranchAssignments(saved.getId(), distinctBranchIds, null);
+            synced.add(userMapper.toResponse(saved, assignments));
+        }
+        return synced;
     }
 
     private UserResponse toResponse(UserProfile user) {
