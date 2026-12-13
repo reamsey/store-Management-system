@@ -2,6 +2,7 @@ package com.storesaas.user.user.infrastructure;
 
 import com.storesaas.platform.exception.BusinessException;
 import com.storesaas.user.common.domain.UserErrorCode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.ParameterizedTypeReference;
@@ -39,6 +40,11 @@ public class KeycloakAdminClient implements KeycloakUserProvisioner {
 
     private final RestClient restClient;
     private final KeycloakProperties properties;
+
+    @Autowired
+    public KeycloakAdminClient(KeycloakProperties properties) {
+        this(RestClient.builder(), properties);
+    }
 
     public KeycloakAdminClient(RestClient.Builder restClientBuilder, KeycloakProperties properties) {
         this.properties = properties;

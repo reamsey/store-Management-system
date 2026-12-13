@@ -77,5 +77,40 @@ class KeycloakAdminClientTest {
 
         client.setUserEnabled("kc-user-99", false);
         server.verify();
+        server.reset();
+
+        server.expect(requestTo("http://keycloak.local:8180/realms/master/protocol/openid-connect/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"access_token\":\"kc-admin-jwt-3\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://keycloak.local:8180/admin/realms/store-saas/users?max=200"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        [
+                          {
+                            "id":"kc-owner-1",
+                            "username":"owner",
+                            "email":"owner@storesaas.local",
+                            "firstName":"Sokha",
+                            "lastName":"Owner",
+                            "enabled":true,
+                            "attributes":{"business_id":["biz-kc-1"]}
+                          },
+                          {
+                            "id":"kc-other",
+                            "username":"other",
+                            "email":"other@storesaas.local",
+                            "attributes":{"business_id":["biz-other"]}
+                          }
+                        ]
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://keycloak.local:8180/admin/realms/store-saas/users/kc-owner-1/role-mappings/realm"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[{\"name\":\"OWNER\"}]", MediaType.APPLICATION_JSON));
+
+        var synced = client.listUsersByBusinessId("biz-kc-1");
+        assertThat(synced).hasSize(1);
+        assertThat(synced.getFirst().username()).isEqualTo("owner");
+        assertThat(synced.getFirst().roleCode()).isEqualTo("OWNER");
+        server.verify();
     }
 }
