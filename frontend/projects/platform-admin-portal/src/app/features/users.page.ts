@@ -22,7 +22,9 @@ import { ToastService } from 'ui';
           <thead>
             <tr>
               <th style="text-align:left;padding:0.5rem">Username</th>
+              <th style="text-align:left;padding:0.5rem">Name</th>
               <th style="text-align:left;padding:0.5rem">Email</th>
+              <th style="text-align:left;padding:0.5rem">Role</th>
               <th style="text-align:left;padding:0.5rem">{{ 'common.status' | t }}</th>
               <th style="text-align:left;padding:0.5rem">{{ 'common.actions' | t }}</th>
             </tr>
@@ -31,10 +33,17 @@ import { ToastService } from 'ui';
             @for (u of users(); track u.id) {
               <tr style="border-top:1px solid #f1f5f9">
                 <td style="padding:0.65rem">{{ u.username }}</td>
+                <td style="padding:0.65rem">{{ u.name || u.fullName || '-' }}</td>
                 <td style="padding:0.65rem">{{ u.email }}</td>
+                <td style="padding:0.65rem">{{ u.roleCode || '-' }}</td>
                 <td style="padding:0.65rem">{{ u.status }}</td>
-                <td style="padding:0.65rem">
-                  <button type="button" class="adm-btn adm-btn-danger" (click)="disable(u.id)">Disable</button>
+                <td style="padding:0.65rem;display:flex;gap:0.4rem">
+                  @if (u.status === 'ACTIVE') {
+                    <button type="button" class="adm-btn" (click)="disable(u.id)">Disable</button>
+                  } @else {
+                    <button type="button" class="adm-btn adm-btn-primary" (click)="enable(u.id)">Enable</button>
+                  }
+                  <button type="button" class="adm-btn adm-btn-danger" (click)="remove(u.id)">Delete</button>
                 </td>
               </tr>
             }
@@ -60,6 +69,20 @@ export class UsersPageComponent implements OnInit {
     this.api.adminDisableUser(id).subscribe({
       next: () => { this.toast.showWarning('User disabled'); this.load(); },
       error: () => this.toast.showError('Failed to disable user'),
+    });
+  }
+
+  enable(id: string): void {
+    this.api.enableUser(id).subscribe({
+      next: () => { this.toast.showSuccess('User enabled'); this.load(); },
+      error: () => this.toast.showError('Failed to enable user'),
+    });
+  }
+
+  remove(id: string): void {
+    this.api.deleteUser(id).subscribe({
+      next: () => { this.toast.showWarning('User deleted'); this.load(); },
+      error: () => this.toast.showError('Failed to delete user'),
     });
   }
 }

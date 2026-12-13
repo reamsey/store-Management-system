@@ -270,18 +270,49 @@ export interface SubscriptionDto {
 
 export interface UserProfileDto {
   id: string;
+  keycloakUserId?: string;
   username: string;
   email: string;
-  fullName: string;
+  name: string;
+  fullName?: string;
   phone?: string;
   status: string;
+  roleCode?: string;
+}
+
+export interface CreateUserInput {
+  username: string;
+  name: string;
+  email: string;
+  phone?: string;
+  temporaryPassword?: string;
+  roleCode?: string;
+}
+
+export interface UpdateUserInput {
+  name: string;
+  phone?: string;
+  roleCode?: string;
 }
 
 export interface RoleDto {
   id: string;
+  code: string;
   name: string;
   description?: string;
-  permissions: string[];
+  systemRole?: boolean;
+  active?: boolean;
+  permissionCodes: string[];
+  permissions?: string[];
+}
+
+export interface RoleAssignmentDto {
+  id: string;
+  userId: string;
+  roleId: string;
+  roleCode: string;
+  roleName: string;
+  active: boolean;
 }
 
 export interface NotificationDto {

@@ -10,6 +10,7 @@ import {
   CashierShiftDto,
   CategoryDto,
   CreateCatalogProductInput,
+  CreateUserInput,
   CustomerDto,
   DashboardSummary,
   NotificationDto,
@@ -21,12 +22,14 @@ import {
   ProfitReport,
   PurchaseOrderDto,
   RawBackendProduct,
+  RoleAssignmentDto,
   RoleDto,
   SaleOrderDto,
   StockBalanceDto,
   StockMovementDto,
   SubscriptionDto,
   SupplierDto,
+  UpdateUserInput,
   UserProfileDto,
 } from './models';
 import { of, switchMap } from 'rxjs';
@@ -65,7 +68,41 @@ export class GatewayApiClient {
   }
 
   listRoles(): Observable<RoleDto[]> {
-    return this.unwrap(this.http.get<ApiResponse<RoleDto[]>>(this.url('access-control', '/v1/access-control/roles')));
+    return this.unwrap(
+      this.http.get<ApiResponse<PageResponse<RoleDto> | RoleDto[]>>(this.url('access-control', '/v1/access-control/roles'), {
+        params: new HttpParams().set('size', 100),
+      }),
+    ).pipe(map((res) => (Array.isArray(res) ? res : res.content ?? [])));
+  }
+
+  seedDefaultRoles(): Observable<RoleDto[]> {
+    return this.unwrap(
+      this.http.post<ApiResponse<RoleDto[]>>(this.url('access-control', '/v1/access-control/roles/seed-defaults'), {}),
+    );
+  }
+
+  listRoleAssignments(userId?: string): Observable<RoleAssignmentDto[]> {
+    let params = new HttpParams().set('size', 100);
+    if (userId) params = params.set('userId', userId);
+    return this.unwrap(
+      this.http.get<ApiResponse<PageResponse<RoleAssignmentDto>>>(
+        this.url('access-control', '/v1/access-control/assignments'),
+        { params },
+      ),
+    ).pipe(map((r) => r.content ?? []));
+  }
+
+  assignRole(userId: string, roleId: string): Observable<RoleAssignmentDto> {
+    return this.unwrap(
+      this.http.post<ApiResponse<RoleAssignmentDto>>(this.url('access-control', '/v1/access-control/assignments'), {
+        userId,
+        roleId,
+      }),
+    );
+  }
+
+  removeRoleAssignment(assignmentId: string): Observable<void> {
+    return this.http.delete<void>(this.url('access-control', `/v1/access-control/assignments/${assignmentId}`));
   }
 
   // Reference Data
@@ -444,11 +481,35 @@ export class GatewayApiClient {
 
   // Users
   listUsers(params?: PageParams): Observable<PageResponse<UserProfileDto>> {
+    let httpParams = this.pageParams(params);
+    if (params?.q) {
+      httpParams = httpParams.set('query', params.q);
+    }
     return this.unwrap(
       this.http.get<ApiResponse<PageResponse<UserProfileDto>>>(this.url('user', '/v1/users'), {
-        params: this.pageParams(params),
+        params: httpParams,
       }),
     );
+  }
+
+  createUser(body: CreateUserInput): Observable<UserProfileDto> {
+    return this.unwrap(this.http.post<ApiResponse<UserProfileDto>>(this.url('user', '/v1/users'), body));
+  }
+
+  updateUser(id: string, body: UpdateUserInput): Observable<UserProfileDto> {
+    return this.unwrap(this.http.put<ApiResponse<UserProfileDto>>(this.url('user', `/v1/users/${id}`), body));
+  }
+
+  enableUser(id: string): Observable<UserProfileDto> {
+    return this.unwrap(this.http.post<ApiResponse<UserProfileDto>>(this.url('user', `/v1/users/${id}/enable`), {}));
+  }
+
+  disableUser(id: string): Observable<UserProfileDto> {
+    return this.unwrap(this.http.post<ApiResponse<UserProfileDto>>(this.url('user', `/v1/users/${id}/disable`), {}));
+  }
+
+  deleteUser(id: string): Observable<void> {
+    return this.http.delete<void>(this.url('user', `/v1/users/${id}`));
   }
 
   // Platform Admin
