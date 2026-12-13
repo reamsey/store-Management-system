@@ -12,7 +12,13 @@ import { ToastService } from 'ui';
     <div class="sa-page">
       <div class="sa-toolbar">
         <h2>{{ 'nav.products' | t }}</h2>
-        <div style="display:flex;gap:0.5rem">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+          <select [(ngModel)]="filterCategoryId" (ngModelChange)="load(0)">
+            <option value="">All Categories</option>
+            @for (c of categories(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </select>
           <input [(ngModel)]="searchQuery" [placeholder]="'common.search' | t" (keyup.enter)="load(0)" />
           <button type="button" class="sa-btn" (click)="load(0)">{{ 'common.search' | t }}</button>
         </div>
@@ -65,6 +71,7 @@ import { ToastService } from 'ui';
               <tr style="background:#f8fafc;color:#475569;text-align:left">
                 <th style="padding:0.7rem">SKU</th>
                 <th style="padding:0.7rem">{{ 'nav.products' | t }}</th>
+                <th style="padding:0.7rem">Category</th>
                 <th style="padding:0.7rem">Barcode</th>
                 <th style="padding:0.7rem">Cost</th>
                 <th style="padding:0.7rem">Price</th>
@@ -75,17 +82,18 @@ import { ToastService } from 'ui';
             <tbody>
               @if (loading()) {
                 <tr>
-                  <td colspan="7" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
+                  <td colspan="8" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
                 </tr>
               } @else if (rows().length === 0) {
                 <tr>
-                  <td colspan="7" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
+                  <td colspan="8" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
                 </tr>
               } @else {
                 @for (p of rows(); track p.id) {
                   <tr style="border-top:1px solid #f1f5f9">
                     <td style="padding:0.7rem">{{ p.sku }}</td>
                     <td style="padding:0.7rem">{{ p.name }}</td>
+                    <td style="padding:0.7rem">{{ getCategoryName(p.categoryId) }}</td>
                     <td style="padding:0.7rem">{{ p.barcode || '-' }}</td>
                     <td style="padding:0.7rem">{{ p.costPrice }}</td>
                     <td style="padding:0.7rem">{{ p.sellingPrice }}</td>
@@ -180,6 +188,7 @@ export class ProductsPageComponent implements OnInit {
   readonly editingCategory = signal<CategoryDto | null>(null);
 
   searchQuery = '';
+  filterCategoryId = '';
   categoryId = '';
   sku = '';
   name = '';
@@ -209,15 +218,27 @@ export class ProductsPageComponent implements OnInit {
 
   load(p: number): void {
     this.loading.set(true);
-    this.api.listProducts({ page: p, size: 15, q: this.searchQuery || undefined }).subscribe({
-      next: (res) => {
-        this.rows.set(res.content);
-        this.page.set(res.page);
-        this.totalPages.set(res.totalPages || 1);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
+    this.api
+      .listProducts({
+        page: p,
+        size: 15,
+        q: this.searchQuery || undefined,
+        categoryId: this.filterCategoryId || undefined,
+      })
+      .subscribe({
+        next: (res) => {
+          this.rows.set(res.content);
+          this.page.set(res.page);
+          this.totalPages.set(res.totalPages || 1);
+          this.loading.set(false);
+        },
+        error: () => this.loading.set(false),
+      });
+  }
+
+  getCategoryName(catId?: string): string {
+    if (!catId) return '-';
+    return this.categories().find((c) => c.id === catId)?.name ?? '-';
   }
 
   startEdit(product: ProductDto): void {

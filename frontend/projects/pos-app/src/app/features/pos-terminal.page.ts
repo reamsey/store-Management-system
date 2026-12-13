@@ -1,6 +1,6 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CashierShiftDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
+import { CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { I18nService, TranslatePipe } from 'i18n';
 import { MoneyPipe, ToastService } from 'ui';
 
@@ -51,6 +51,25 @@ interface HeldCart {
               (keyup.enter)="scanBarcode()"
               style="flex:1;padding:0.65rem;font-size:1rem;border:1px solid #94a3b8;border-radius:0.5rem" />
             <button type="button" class="pos-btn pos-btn-primary" (click)="scanBarcode()">Scan</button>
+          </div>
+
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.65rem">
+            <button
+              type="button"
+              class="pos-btn"
+              [class.pos-btn-primary]="selectedCategoryId() === ''"
+              (click)="selectedCategoryId.set('')">
+              All
+            </button>
+            @for (c of categories(); track c.id) {
+              <button
+                type="button"
+                class="pos-btn"
+                [class.pos-btn-primary]="selectedCategoryId() === c.id"
+                (click)="selectedCategoryId.set(c.id)">
+                {{ c.name }}
+              </button>
+            }
           </div>
 
           <div class="pos-products">
@@ -184,6 +203,8 @@ export class PosTerminalPageComponent implements OnInit {
 
   readonly shift = signal<CashierShiftDto | null>(null);
   readonly products = signal<ProductDto[]>([]);
+  readonly categories = signal<CategoryDto[]>([]);
+  readonly selectedCategoryId = signal('');
   readonly cart = signal<CartLine[]>([]);
   readonly heldCarts = signal<HeldCart[]>([]);
   readonly checkoutOpen = signal(false);
@@ -198,11 +219,13 @@ export class PosTerminalPageComponent implements OnInit {
   branchId = '22222222-2222-2222-2222-222222222221';
 
   readonly filteredProducts = computed(() => {
+    const catId = this.selectedCategoryId();
     const q = this.barcodeQuery.trim().toLowerCase();
-    if (!q) return this.products();
-    return this.products().filter(
-      (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode ?? '').includes(q),
-    );
+    return this.products().filter((p) => {
+      if (catId && p.categoryId !== catId) return false;
+      if (!q) return true;
+      return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode ?? '').includes(q);
+    });
   });
 
   readonly grandTotalUsd = computed(() => {
@@ -212,7 +235,8 @@ export class PosTerminalPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.getCurrentShift().subscribe({ next: (s) => this.shift.set(s), error: () => {} });
-    this.api.listProducts({ page: 0, size: 50 }).subscribe({ next: (p) => this.products.set(p.content), error: () => {} });
+    this.api.listProducts({ page: 0, size: 100 }).subscribe({ next: (p) => this.products.set(p.content), error: () => {} });
+    this.api.listCategories().subscribe({ next: (c) => this.categories.set(c.content), error: () => {} });
     this.api.listBranches().subscribe({ next: (b) => { if (b.length) this.branchId = b[0].id; }, error: () => {} });
   }
 

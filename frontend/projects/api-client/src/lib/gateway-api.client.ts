@@ -121,6 +121,9 @@ export class GatewayApiClient {
     if (params?.q) {
       httpParams = httpParams.set('query', params.q);
     }
+    if (params?.categoryId) {
+      httpParams = httpParams.set('categoryId', params.categoryId);
+    }
     return this.unwrap(
       this.http.get<ApiResponse<PageResponse<RawBackendProduct>>>(this.url('product-service', '/v1/products'), {
         params: httpParams,

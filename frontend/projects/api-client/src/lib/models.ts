@@ -26,6 +26,7 @@ export interface PageParams {
   sortBy?: string;
   direction?: 'ASC' | 'DESC';
   q?: string;
+  categoryId?: string;
 }
 
 export interface DashboardSummary {
