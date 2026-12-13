@@ -1,0 +1,386 @@
+# Full-stack Docker Compose overlay (backend + 3 Angular portals).
+# Run from repository root:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.full.yml up -d --build
+
+services:
+  config-server:
+    build:
+      context: ..
+      dockerfile: services/config-server/Dockerfile
+    container_name: store-saas-config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_PROFILES_ACTIVE: native,docker
+      CONSUL_HOST: consul
+      CONFIG_REPO_URI: file:/app/config-repo
+    depends_on:
+      consul:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8888/actuator/health | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - store-saas-net
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: services/api-gateway/Dockerfile
+    container_name: store-saas-api-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      CONSUL_HOST: consul
+      REDIS_HOST: redis
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/store-saas
+    depends_on:
+      config-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  product-service:
+    build:
+      context: ..
+      dockerfile: services/product-service/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  access-control:
+    build:
+      context: ..
+      dockerfile: services/access-control/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  business:
+    build:
+      context: ..
+      dockerfile: services/business/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  subscription:
+    build:
+      context: ..
+      dockerfile: services/subscription/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  reference-data:
+    build:
+      context: ..
+      dockerfile: services/reference-data/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  media:
+    build:
+      context: ..
+      dockerfile: services/media/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  partner:
+    build:
+      context: ..
+      dockerfile: services/partner/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8089:8089"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  purchase:
+    build:
+      context: ..
+      dockerfile: services/purchase/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  inventory:
+    build:
+      context: ..
+      dockerfile: services/inventory/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8091:8091"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  sales:
+    build:
+      context: ..
+      dockerfile: services/sales/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8092:8092"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  payment:
+    build:
+      context: ..
+      dockerfile: services/payment/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8093:8093"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  reporting:
+    build:
+      context: ..
+      dockerfile: services/reporting/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8094:8094"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  notification:
+    build:
+      context: ..
+      dockerfile: services/notification/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8095:8095"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  user:
+    build:
+      context: ..
+      dockerfile: services/user/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URI: http://config-server:8888
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-store_saas_dev}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - store-saas-net
+
+  store-owner-portal:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: store-owner-portal
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - store-saas-net
+
+  pos-app:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: pos-app
+    restart: unless-stopped
+    ports:
+      - "4201:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - store-saas-net
+
+  platform-admin-portal:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: platform-admin-portal
+    restart: unless-stopped
+    ports:
+      - "4202:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - store-saas-net

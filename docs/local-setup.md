@@ -71,3 +71,11 @@ $env:E2E_LIVE="true"
 $env:E2E_UI="true"
 npm run e2e
 ```
+
+## 6. Full Containerized Stack (All Services + 3 Portals)
+
+Build and start infrastructure, all 16 Spring Boot containers, and all 3 Angular Nginx portals (`4200`/`4201`/`4202`):
+
+```powershell
+docker compose -f infra\docker-compose.yml -f infra\docker-compose.full.yml up -d --build
+```
