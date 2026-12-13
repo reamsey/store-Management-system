@@ -206,7 +206,7 @@ export class ProductsPageComponent implements OnInit {
             this.resetForm();
             this.load(this.page());
           },
-          error: () => this.toast.showError('Failed to update product'),
+          error: (err) => this.toast.showError(this.extractError(err, 'Failed to update product')),
         });
       return;
     }
@@ -228,7 +228,7 @@ export class ProductsPageComponent implements OnInit {
             this.resetForm();
             this.load(0);
           },
-          error: () => this.toast.showError('Failed to create product'),
+          error: (err) => this.toast.showError(this.extractError(err, 'Failed to create product')),
         });
     };
 
@@ -256,7 +256,12 @@ export class ProductsPageComponent implements OnInit {
         }
         this.load(this.page());
       },
-      error: () => this.toast.showError('Failed to delete product'),
+      error: (err) => this.toast.showError(this.extractError(err, 'Failed to delete product')),
     });
+  }
+
+  private extractError(err: unknown, fallback: string): string {
+    const httpErr = err as { error?: { detail?: string; title?: string; message?: string } };
+    return httpErr?.error?.detail || httpErr?.error?.title || httpErr?.error?.message || fallback;
   }
 }

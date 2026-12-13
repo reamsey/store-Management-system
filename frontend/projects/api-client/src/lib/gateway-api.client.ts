@@ -33,7 +33,7 @@ import {
   UpdateUserInput,
   UserProfileDto,
 } from './models';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, of, switchMap, throwError } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class GatewayApiClient {
@@ -280,6 +280,12 @@ export class GatewayApiClient {
               ),
             );
           }),
+          catchError((err) =>
+            this.deleteProduct(product.id).pipe(
+              catchError(() => of(null)),
+              switchMap(() => throwError(() => err)),
+            ),
+          ),
         ),
       ),
     );
