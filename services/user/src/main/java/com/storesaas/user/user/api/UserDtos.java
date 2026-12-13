@@ -23,7 +23,20 @@ public final class UserDtos {
             @Size(min = 8, max = 128) String temporaryPassword,
             UUID avatarMediaId,
             List<UUID> branchIds,
-            UUID primaryBranchId) {
+            UUID primaryBranchId,
+            @Size(max = 64) String roleCode) {
+
+        public CreateUserRequest(
+                String username,
+                String name,
+                String email,
+                String phone,
+                String temporaryPassword,
+                UUID avatarMediaId,
+                List<UUID> branchIds,
+                UUID primaryBranchId) {
+            this(username, name, email, phone, temporaryPassword, avatarMediaId, branchIds, primaryBranchId, null);
+        }
     }
 
     public record UpdateUserRequest(
@@ -31,7 +44,17 @@ public final class UserDtos {
             @ValidPhone String phone,
             UUID avatarMediaId,
             List<UUID> branchIds,
-            UUID primaryBranchId) {
+            UUID primaryBranchId,
+            @Size(max = 64) String roleCode) {
+
+        public UpdateUserRequest(
+                String name,
+                String phone,
+                UUID avatarMediaId,
+                List<UUID> branchIds,
+                UUID primaryBranchId) {
+            this(name, phone, avatarMediaId, branchIds, primaryBranchId, null);
+        }
     }
 
     public record BranchAssignmentResponse(
@@ -50,6 +73,7 @@ public final class UserDtos {
             UUID avatarMediaId,
             boolean platformAdmin,
             UserStatus status,
+            String roleCode,
             List<BranchAssignmentResponse> branches,
             Instant createdAt,
             Instant updatedAt) {

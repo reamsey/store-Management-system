@@ -41,6 +41,9 @@ public class UserProfile extends TenantBaseEntity {
     @Column(name = "status", nullable = false, length = 32)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Column(name = "role_code", length = 64)
+    private String roleCode;
+
     public String getKeycloakUserId() {
         return keycloakUserId;
     }
@@ -103,5 +106,13 @@ public class UserProfile extends TenantBaseEntity {
 
     public void setStatus(UserStatus status) {
         this.status = status;
+    }
+
+    public String getRoleCode() {
+        return roleCode;
+    }
+
+    public void setRoleCode(String roleCode) {
+        this.roleCode = roleCode;
     }
 }

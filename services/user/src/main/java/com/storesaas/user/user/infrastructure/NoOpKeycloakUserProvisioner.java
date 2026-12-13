@@ -24,7 +24,17 @@ public class NoOpKeycloakUserProvisioner implements KeycloakUserProvisioner {
     }
 
     @Override
+    public void updateUser(String keycloakUserId, String name, String roleCode) {
+        log.debug("Keycloak disabled; ignoring updateUser({}, {}, {})", keycloakUserId, name, roleCode);
+    }
+
+    @Override
     public void setUserEnabled(String keycloakUserId, boolean enabled) {
         log.debug("Keycloak disabled; ignoring setUserEnabled({}, {})", keycloakUserId, enabled);
+    }
+
+    @Override
+    public void deleteUser(String keycloakUserId) {
+        log.debug("Keycloak disabled; ignoring deleteUser({})", keycloakUserId);
     }
 }

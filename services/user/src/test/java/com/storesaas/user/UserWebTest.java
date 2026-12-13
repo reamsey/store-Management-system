@@ -20,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -171,6 +172,28 @@ class UserWebTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
         verify(keycloakProvisioner).setUserEnabled("kc-staff-1", true);
+
+        // Update role + delete user
+        mockMvc.perform(put("/v1/users/{id}", userId)
+                        .with(ownerBiz1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name":"Sokha Branch Manager",
+                                  "phone":"+85598765432",
+                                  "roleCode":"MANAGER"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roleCode").value("MANAGER"));
+        verify(keycloakProvisioner).updateUser("kc-staff-1", "Sokha Branch Manager", "MANAGER");
+
+        mockMvc.perform(delete("/v1/users/{id}", userId).with(ownerBiz1))
+                .andExpect(status().isNoContent());
+        verify(keycloakProvisioner).deleteUser("kc-staff-1");
+
+        mockMvc.perform(get("/v1/users/{id}", userId).with(ownerBiz1))
+                .andExpect(status().isNotFound());
     }
 
     private String extractId(MvcResult result) throws Exception {

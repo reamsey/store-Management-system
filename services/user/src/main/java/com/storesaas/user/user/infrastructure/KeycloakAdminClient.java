@@ -4,12 +4,15 @@ import com.storesaas.platform.exception.BusinessException;
 import com.storesaas.user.common.domain.UserErrorCode;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -17,16 +20,19 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Keycloak Admin REST API client creating users with {@code business_id}/{@code branch_ids} attributes
- * and toggling account enabled state.
+ * Keycloak Admin REST API client creating, updating, role-syncing, disabling, and deleting realm users.
  */
 @Component
 @EnableConfigurationProperties(KeycloakProperties.class)
 @ConditionalOnProperty(name = "user.keycloak.enabled", havingValue = "true", matchIfMissing = true)
 public class KeycloakAdminClient implements KeycloakUserProvisioner {
+
+    private static final Set<String> MANAGED_REALM_ROLES = Set.of(
+            "OWNER", "MANAGER", "CASHIER", "STOCK_KEEPER", "ACCOUNTANT");
 
     private final RestClient restClient;
     private final KeycloakProperties properties;
@@ -58,7 +64,7 @@ public class KeycloakAdminClient implements KeycloakUserProvisioner {
                 payload.put("credentials", List.of(Map.of(
                         "type", "password",
                         "value", command.temporaryPassword(),
-                        "temporary", true)));
+                        "temporary", false)));
             }
 
             ResponseEntity<Void> response = restClient.post()
@@ -80,10 +86,35 @@ public class KeycloakAdminClient implements KeycloakUserProvisioner {
                 throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
                         "Invalid Keycloak user Location header: " + path);
             }
-            return path.substring(lastSlash + 1);
+            String keycloakUserId = path.substring(lastSlash + 1);
+            if (command.roleCode() != null && !command.roleCode().isBlank()) {
+                syncRealmRole(adminToken, keycloakUserId, command.roleCode());
+            }
+            return keycloakUserId;
         } catch (RestClientException ex) {
             throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
                     "Failed to create Keycloak user: " + ex.getMessage());
+        }
+    }
+
+    @Override
+    public void updateUser(String keycloakUserId, String name, String roleCode) {
+        try {
+            String adminToken = fetchAdminToken();
+            restClient.put()
+                    .uri("/admin/realms/{realm}/users/{id}", properties.getRealm(), keycloakUserId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("firstName", name))
+                    .retrieve()
+                    .toBodilessEntity();
+
+            if (roleCode != null && !roleCode.isBlank()) {
+                syncRealmRole(adminToken, keycloakUserId, roleCode);
+            }
+        } catch (RestClientException ex) {
+            throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
+                    "Failed to update Keycloak user: " + ex.getMessage());
         }
     }
 
@@ -101,6 +132,66 @@ public class KeycloakAdminClient implements KeycloakUserProvisioner {
         } catch (RestClientException ex) {
             throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
                     "Failed to update Keycloak user status: " + ex.getMessage());
+        }
+    }
+
+    @Override
+    public void deleteUser(String keycloakUserId) {
+        try {
+            String adminToken = fetchAdminToken();
+            restClient.delete()
+                    .uri("/admin/realms/{realm}/users/{id}", properties.getRealm(), keycloakUserId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ignored) {
+            // Already deleted in Keycloak
+        } catch (RestClientException ex) {
+            throw new BusinessException(UserErrorCode.KEYCLOAK_PROVISIONING_FAILED,
+                    "Failed to delete Keycloak user: " + ex.getMessage());
+        }
+    }
+
+    private void syncRealmRole(String adminToken, String keycloakUserId, String roleCode) {
+        String normalized = roleCode.trim().toUpperCase();
+        List<Map<String, Object>> currentRoles = restClient.get()
+                .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.getRealm(), keycloakUserId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+
+        if (currentRoles != null) {
+            List<Map<String, Object>> toRemove = currentRoles.stream()
+                    .filter(r -> r.get("name") != null && MANAGED_REALM_ROLES.contains(r.get("name").toString()))
+                    .toList();
+            if (!toRemove.isEmpty()) {
+                restClient.method(HttpMethod.DELETE)
+                        .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.getRealm(), keycloakUserId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(toRemove)
+                        .retrieve()
+                        .toBodilessEntity();
+            }
+        }
+
+        try {
+            Map<String, Object> roleRep = restClient.get()
+                    .uri("/admin/realms/{realm}/roles/{role}", properties.getRealm(), normalized)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            if (roleRep != null) {
+                restClient.post()
+                        .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.getRealm(), keycloakUserId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(List.of(roleRep))
+                        .retrieve()
+                        .toBodilessEntity();
+            }
+        } catch (HttpClientErrorException.NotFound ignored) {
+            // Custom business roles managed in access-control may not exist as Keycloak realm roles
         }
     }
 

@@ -69,13 +69,15 @@ public class UserService {
         String businessId = TenantContext.requireBusinessId();
         List<UUID> distinctBranchIds = normalizeBranchIds(request.branchIds(), request.primaryBranchId());
 
+        String roleCode = normalizeRoleCode(request.roleCode());
         String keycloakUserId = keycloakProvisioner.createUser(new CreateKeycloakUserCommand(
                 businessId,
                 username,
                 request.name().trim(),
                 email,
                 request.temporaryPassword(),
-                distinctBranchIds));
+                distinctBranchIds,
+                roleCode));
 
         UserProfile user = new UserProfile();
         user.setKeycloakUserId(keycloakUserId);
@@ -86,6 +88,7 @@ public class UserService {
         user.setAvatarMediaId(request.avatarMediaId());
         user.setPlatformAdmin(false);
         user.setStatus(UserStatus.ACTIVE);
+        user.setRoleCode(roleCode);
         UserProfile savedUser = userRepository.save(user);
 
         List<BranchAssignmentResponse> assignments = saveBranchAssignments(
@@ -138,10 +141,16 @@ public class UserService {
     @Transactional
     public UserResponse update(UUID id, UpdateUserRequest request) {
         UserProfile user = findUser(id);
-        user.setName(request.name().trim());
+        String trimmedName = request.name().trim();
+        String roleCode = normalizeRoleCode(request.roleCode());
+        user.setName(trimmedName);
         user.setPhone(trimToNull(request.phone()));
         user.setAvatarMediaId(request.avatarMediaId());
+        if (roleCode != null) {
+            user.setRoleCode(roleCode);
+        }
         UserProfile saved = userRepository.save(user);
+        keycloakProvisioner.updateUser(saved.getKeycloakUserId(), trimmedName, roleCode);
 
         branchAssignmentRepository.deleteByUserProfileId(saved.getId());
         branchAssignmentRepository.flush();
@@ -150,6 +159,20 @@ public class UserService {
                 saved.getId(), distinctBranchIds, request.primaryBranchId());
 
         return userMapper.toResponse(saved, assignments);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        UserProfile user = findUser(id);
+        CurrentUserProvider.getCurrentUser().ifPresent(current -> {
+            if (user.getKeycloakUserId().equals(current.userId())) {
+                throw new BusinessException(UserErrorCode.USER_SELF_DISABLE_FORBIDDEN);
+            }
+        });
+        keycloakProvisioner.deleteUser(user.getKeycloakUserId());
+        branchAssignmentRepository.deleteByUserProfileId(id);
+        branchAssignmentRepository.flush();
+        userRepository.delete(user);
     }
 
     @Transactional
@@ -246,5 +269,9 @@ public class UserService {
 
     private static String trimToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
+    private static String normalizeRoleCode(String roleCode) {
+        return (roleCode == null || roleCode.isBlank()) ? null : roleCode.trim().toUpperCase(Locale.ROOT);
     }
 }
