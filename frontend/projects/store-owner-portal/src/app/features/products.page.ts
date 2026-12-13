@@ -2,12 +2,12 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CategoryDto, GatewayApiClient, ProductDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { DataTableComponent, TableColumn, ToastService } from 'ui';
+import { ToastService } from 'ui';
 
 @Component({
   selector: 'app-products-page',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, DataTableComponent],
+  imports: [FormsModule, TranslatePipe],
   template: `
     <div class="sa-page">
       <div class="sa-toolbar">
@@ -18,7 +18,7 @@ import { DataTableComponent, TableColumn, ToastService } from 'ui';
         </div>
       </div>
 
-      <form class="sa-card sa-form-grid" (ngSubmit)="create()">
+      <form class="sa-card sa-form-grid" (ngSubmit)="save()">
         <div class="sa-field">
           <label>Category</label>
           <select name="categoryId" [(ngModel)]="categoryId">
@@ -48,16 +48,64 @@ import { DataTableComponent, TableColumn, ToastService } from 'ui';
           <label>Selling Price</label>
           <input name="sellingPrice" type="number" step="0.01" [(ngModel)]="sellingPrice" required />
         </div>
-        <button type="submit" class="sa-btn sa-btn-primary">{{ 'common.create' | t }}</button>
+        <div style="display:flex;gap:0.5rem;align-items:end">
+          <button type="submit" class="sa-btn sa-btn-primary">
+            {{ editingProduct() ? ('common.save' | t) : ('common.create' | t) }}
+          </button>
+          @if (editingProduct()) {
+            <button type="button" class="sa-btn" (click)="resetForm()">{{ 'common.cancel' | t }}</button>
+          }
+        </div>
       </form>
 
-      <sa-data-table
-        [columns]="columns"
-        [rows]="rows()"
-        [loading]="loading()"
-        [page]="page()"
-        [totalPages]="totalPages()"
-        (pageChange)="load($event)" />
+      <div class="sa-card">
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
+            <thead>
+              <tr style="background:#f8fafc;color:#475569;text-align:left">
+                <th style="padding:0.7rem">SKU</th>
+                <th style="padding:0.7rem">{{ 'nav.products' | t }}</th>
+                <th style="padding:0.7rem">Barcode</th>
+                <th style="padding:0.7rem">Cost</th>
+                <th style="padding:0.7rem">Price</th>
+                <th style="padding:0.7rem">Currency</th>
+                <th style="padding:0.7rem">{{ 'common.actions' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (loading()) {
+                <tr>
+                  <td colspan="7" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
+                </tr>
+              } @else if (rows().length === 0) {
+                <tr>
+                  <td colspan="7" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
+                </tr>
+              } @else {
+                @for (p of rows(); track p.id) {
+                  <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:0.7rem">{{ p.sku }}</td>
+                    <td style="padding:0.7rem">{{ p.name }}</td>
+                    <td style="padding:0.7rem">{{ p.barcode || '-' }}</td>
+                    <td style="padding:0.7rem">{{ p.costPrice }}</td>
+                    <td style="padding:0.7rem">{{ p.sellingPrice }}</td>
+                    <td style="padding:0.7rem">{{ p.currency }}</td>
+                    <td style="padding:0.7rem;display:flex;gap:0.4rem">
+                      <button type="button" class="sa-btn" (click)="startEdit(p)">{{ 'common.edit' | t }}</button>
+                      <button type="button" class="sa-btn sa-btn-danger" (click)="remove(p)">{{ 'common.delete' | t }}</button>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem">
+          <button type="button" class="sa-btn" [disabled]="page() <= 0" (click)="load(page() - 1)">Prev</button>
+          <span style="align-self:center;font-size:0.85rem">{{ page() + 1 }} / {{ totalPages() }}</span>
+          <button type="button" class="sa-btn" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Next</button>
+        </div>
+      </div>
     </div>
   `,
 })
@@ -70,6 +118,7 @@ export class ProductsPageComponent implements OnInit {
   readonly loading = signal(false);
   readonly page = signal(0);
   readonly totalPages = signal(1);
+  readonly editingProduct = signal<ProductDto | null>(null);
 
   searchQuery = '';
   categoryId = '';
@@ -78,15 +127,6 @@ export class ProductsPageComponent implements OnInit {
   barcode = '';
   costPrice = 2;
   sellingPrice = 4.5;
-
-  readonly columns: TableColumn<ProductDto>[] = [
-    { key: 'sku', labelKey: 'SKU' },
-    { key: 'name', labelKey: 'nav.products' },
-    { key: 'barcode', labelKey: 'Barcode' },
-    { key: 'costPrice', labelKey: 'Cost' },
-    { key: 'sellingPrice', labelKey: 'Price' },
-    { key: 'currency', labelKey: 'Currency' },
-  ];
 
   ngOnInit(): void {
     this.loadCategories();
@@ -118,8 +158,59 @@ export class ProductsPageComponent implements OnInit {
     });
   }
 
-  create(): void {
-    if (!this.sku || !this.name) return;
+  startEdit(product: ProductDto): void {
+    this.editingProduct.set(product);
+    this.categoryId = product.categoryId ?? this.categories()[0]?.id ?? '';
+    this.sku = product.sku === '-' ? '' : product.sku;
+    this.name = product.name;
+    this.barcode = product.barcode ?? '';
+    this.costPrice = product.costPrice;
+    this.sellingPrice = product.sellingPrice;
+  }
+
+  resetForm(): void {
+    this.editingProduct.set(null);
+    this.sku = '';
+    this.name = '';
+    this.barcode = '';
+    this.costPrice = 2;
+    this.sellingPrice = 4.5;
+  }
+
+  save(): void {
+    if (!this.sku.trim() || !this.name.trim()) return;
+    const editing = this.editingProduct();
+    if (editing) {
+      const catId = this.categoryId || editing.categoryId || this.categories()[0]?.id;
+      if (!catId) {
+        this.toast.showError('Select a category first');
+        return;
+      }
+      this.api
+        .updateCatalogProduct({
+          id: editing.id,
+          name: this.name.trim(),
+          categoryId: catId,
+          variantId: editing.variantId,
+          sku: this.sku.trim(),
+          barcodeId: editing.barcodeId,
+          barcode: this.barcode.trim() || undefined,
+          priceId: editing.priceId,
+          costPrice: Number(this.costPrice),
+          sellingPrice: Number(this.sellingPrice),
+          currency: editing.currency ?? 'USD',
+        })
+        .subscribe({
+          next: () => {
+            this.toast.showSuccess('Product updated');
+            this.resetForm();
+            this.load(this.page());
+          },
+          error: () => this.toast.showError('Failed to update product'),
+        });
+      return;
+    }
+
     const submitWithCategory = (catId: string): void => {
       this.api
         .createCatalogProduct({
@@ -134,9 +225,7 @@ export class ProductsPageComponent implements OnInit {
         .subscribe({
           next: () => {
             this.toast.showSuccess('Product created with variant and price');
-            this.sku = '';
-            this.name = '';
-            this.barcode = '';
+            this.resetForm();
             this.load(0);
           },
           error: () => this.toast.showError('Failed to create product'),
@@ -155,6 +244,19 @@ export class ProductsPageComponent implements OnInit {
         submitWithCategory(cat.id);
       },
       error: () => this.toast.showError('Failed to create default category'),
+    });
+  }
+
+  remove(product: ProductDto): void {
+    this.api.deleteProduct(product.id).subscribe({
+      next: () => {
+        this.toast.showWarning(`Deleted ${product.name}`);
+        if (this.editingProduct()?.id === product.id) {
+          this.resetForm();
+        }
+        this.load(this.page());
+      },
+      error: () => this.toast.showError('Failed to delete product'),
     });
   }
 }

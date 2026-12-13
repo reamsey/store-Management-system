@@ -62,6 +62,8 @@ export interface ProfitReport {
 export interface ProductDto {
   id: string;
   variantId?: string;
+  priceId?: string;
+  barcodeId?: string;
   sku: string;
   name: string;
   nameKm?: string;
@@ -92,8 +94,8 @@ export interface RawBackendProduct {
     id: string;
     sku: string;
     name: string;
-    barcodes?: Array<{ code: string; primaryBarcode?: boolean }>;
-    prices?: Array<{ sellingPrice: number; costPrice: number; currency: 'USD' | 'KHR'; active?: boolean }>;
+    barcodes?: Array<{ id?: string; code: string; primaryBarcode?: boolean }>;
+    prices?: Array<{ id?: string; sellingPrice: number; costPrice: number; currency: 'USD' | 'KHR'; active?: boolean }>;
   }>;
 }
 
@@ -102,6 +104,20 @@ export interface CreateCatalogProductInput {
   sku: string;
   categoryId: string;
   barcode?: string;
+  costPrice: number;
+  sellingPrice: number;
+  currency?: 'USD' | 'KHR';
+}
+
+export interface UpdateCatalogProductInput {
+  id: string;
+  name: string;
+  categoryId: string;
+  variantId?: string;
+  sku: string;
+  barcodeId?: string;
+  barcode?: string;
+  priceId?: string;
   costPrice: number;
   sellingPrice: number;
   currency?: 'USD' | 'KHR';

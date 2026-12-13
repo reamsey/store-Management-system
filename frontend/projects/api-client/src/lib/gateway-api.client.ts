@@ -29,10 +29,11 @@ import {
   StockMovementDto,
   SubscriptionDto,
   SupplierDto,
+  UpdateCatalogProductInput,
   UpdateUserInput,
   UserProfileDto,
 } from './models';
-import { of, switchMap } from 'rxjs';
+import { forkJoin, of, switchMap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class GatewayApiClient {
@@ -148,6 +149,81 @@ export class GatewayApiClient {
     ).pipe(map((p) => this.normalizeProduct(p)));
   }
 
+  updateCatalogProduct(input: UpdateCatalogProductInput): Observable<void> {
+    const currency = input.currency ?? 'USD';
+    const calls: Array<Observable<unknown>> = [
+      this.unwrap(
+        this.http.put<ApiResponse<RawBackendProduct>>(this.url('product-service', `/v1/products/${input.id}`), {
+          name: input.name,
+          categoryId: input.categoryId,
+          active: true,
+        }),
+      ),
+    ];
+    if (input.variantId) {
+      calls.push(
+        this.unwrap(
+          this.http.put<ApiResponse<unknown>>(this.url('product-service', `/v1/variants/${input.variantId}`), {
+            sku: input.sku,
+            name: input.name,
+            active: true,
+          }),
+        ),
+      );
+      if (input.priceId) {
+        calls.push(
+          this.unwrap(
+            this.http.put<ApiResponse<unknown>>(this.url('product-service', `/v1/prices/${input.priceId}`), {
+              sellingPrice: input.sellingPrice,
+              costPrice: input.costPrice,
+              currency,
+              active: true,
+            }),
+          ),
+        );
+      } else {
+        calls.push(
+          this.unwrap(
+            this.http.post<ApiResponse<unknown>>(this.url('product-service', '/v1/prices'), {
+              variantId: input.variantId,
+              sellingPrice: input.sellingPrice,
+              costPrice: input.costPrice,
+              currency,
+              active: true,
+            }),
+          ),
+        );
+      }
+      if (input.barcode && input.barcodeId) {
+        calls.push(
+          this.unwrap(
+            this.http.put<ApiResponse<unknown>>(this.url('product-service', `/v1/barcodes/${input.barcodeId}`), {
+              code: input.barcode,
+              format: 'EAN13',
+              primaryBarcode: true,
+            }),
+          ),
+        );
+      } else if (input.barcode) {
+        calls.push(
+          this.unwrap(
+            this.http.post<ApiResponse<unknown>>(this.url('product-service', '/v1/barcodes'), {
+              variantId: input.variantId,
+              code: input.barcode,
+              format: 'EAN13',
+              primaryBarcode: true,
+            }),
+          ),
+        );
+      }
+    }
+    return forkJoin(calls).pipe(map(() => undefined));
+  }
+
+  deleteProduct(id: string): Observable<void> {
+    return this.http.delete<void>(this.url('product-service', `/v1/products/${id}`));
+  }
+
   createCatalogProduct(input: CreateCatalogProductInput): Observable<ProductDto> {
     const currency = input.currency ?? 'USD';
     return this.unwrap(
@@ -251,6 +327,8 @@ export class GatewayApiClient {
     return {
       id: raw.id,
       variantId: primaryVariant?.id,
+      priceId: primaryPrice?.id,
+      barcodeId: primaryBarcode?.id,
       sku: primaryVariant?.sku ?? raw.sku ?? '-',
       name: raw.name,
       barcode: primaryBarcode?.code ?? raw.barcode,
