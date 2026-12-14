@@ -1,6 +1,7 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
+import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
+import { AuthService } from 'auth';
 import { I18nService, TranslatePipe } from 'i18n';
 import { MoneyPipe, ToastService } from 'ui';
 
@@ -26,14 +27,14 @@ interface HeldCart {
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
         @if (shift(); as s) {
           <div>
-            <strong>Shift OPEN</strong> | Opening: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
+            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opening: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center">
             <input type="number" step="0.01" [(ngModel)]="countedCash" [placeholder]="'pos.countedCash' | t" />
             <button type="button" class="pos-btn pos-btn-warn" (click)="closeShift()">{{ 'pos.closeShift' | t }}</button>
           </div>
         } @else {
-          <div><strong>No Open Cashier Shift</strong></div>
+          <div><strong>No Open Cashier Shift ({{ sellerLabel() }})</strong></div>
           <div style="display:flex;gap:0.5rem;align-items:center">
             <input type="number" step="0.01" [(ngModel)]="openingCash" [placeholder]="'pos.openingCash' | t" />
             <button type="button" class="pos-btn pos-btn-primary" (click)="openShift()">{{ 'pos.openShift' | t }}</button>
@@ -139,6 +140,33 @@ interface HeldCart {
         </div>
       </div>
 
+      @if (shiftPromptOpen() && !shift()) {
+        <div class="pos-modal-backdrop no-print">
+          <form class="pos-modal" (ngSubmit)="openShift()">
+            <h3 style="margin-top:0">Open Cashier Shift</h3>
+            <p style="margin-top:0;color:#475569">Seller: <strong>{{ sellerLabel() }}</strong></p>
+            @if (branches().length > 1) {
+              <div style="margin-bottom:0.75rem">
+                <label style="display:block;margin-bottom:0.25rem">Branch</label>
+                <select name="shiftBranchId" [(ngModel)]="branchId" (ngModelChange)="loadCurrentShift(false)" style="width:100%;padding:0.45rem">
+                  @for (b of branches(); track b.id) {
+                    <option [value]="b.id">{{ b.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <div style="margin-bottom:0.85rem">
+              <label style="display:block;margin-bottom:0.25rem">{{ 'pos.openingCash' | t }} (USD)</label>
+              <input name="promptOpeningCash" type="number" step="0.01" [(ngModel)]="openingCash" required style="width:100%;padding:0.45rem" />
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+              <button type="button" class="pos-btn" (click)="shiftPromptOpen.set(false)">Later</button>
+              <button type="submit" class="pos-btn pos-btn-primary">Open Shift & Start Selling</button>
+            </div>
+          </form>
+        </div>
+      }
+
       @if (checkoutOpen()) {
         <div class="pos-modal-backdrop no-print">
           <div class="pos-modal">
@@ -195,6 +223,7 @@ interface HeldCart {
 })
 export class PosTerminalPageComponent implements OnInit {
   private readonly api = inject(GatewayApiClient);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   readonly i18n = inject(I18nService);
   readonly Math = Math;
@@ -202,6 +231,8 @@ export class PosTerminalPageComponent implements OnInit {
   @ViewChild('barcodeInput') barcodeInput?: ElementRef<HTMLInputElement>;
 
   readonly shift = signal<CashierShiftDto | null>(null);
+  readonly branches = signal<BranchDto[]>([]);
+  readonly shiftPromptOpen = signal(false);
   readonly products = signal<ProductDto[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
   readonly selectedCategoryId = signal('');
@@ -209,6 +240,8 @@ export class PosTerminalPageComponent implements OnInit {
   readonly heldCarts = signal<HeldCart[]>([]);
   readonly checkoutOpen = signal(false);
   readonly lastReceipt = signal<SaleOrderDto | null>(null);
+
+  readonly sellerLabel = computed(() => this.auth.user()?.fullName || this.auth.user()?.username || 'Seller');
 
   barcodeQuery = '';
   openingCash = 50;
@@ -234,10 +267,28 @@ export class PosTerminalPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.api.getCurrentShift().subscribe({ next: (s) => this.shift.set(s), error: () => {} });
     this.api.listProducts({ page: 0, size: 100 }).subscribe({ next: (p) => this.products.set(p.content), error: () => {} });
     this.api.listCategories().subscribe({ next: (c) => this.categories.set(c.content), error: () => {} });
-    this.api.listBranches().subscribe({ next: (b) => { if (b.length) this.branchId = b[0].id; }, error: () => {} });
+    this.api.listBranches().subscribe({
+      next: (b) => {
+        this.branches.set(b);
+        if (b.length) this.branchId = b[0].id;
+        this.loadCurrentShift(true);
+      },
+      error: () => this.loadCurrentShift(true),
+    });
+  }
+
+  loadCurrentShift(promptIfClosed = false): void {
+    this.api.getCurrentShift(this.branchId).subscribe({
+      next: (s) => {
+        this.shift.set(s);
+        if (!s && promptIfClosed) {
+          this.shiftPromptOpen.set(true);
+        }
+      },
+      error: () => {},
+    });
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -256,7 +307,12 @@ export class PosTerminalPageComponent implements OnInit {
 
   openShift(): void {
     this.api.openShift(this.branchId, Number(this.openingCash), 'USD').subscribe({
-      next: (s) => { this.shift.set(s); this.toast.showSuccess('Shift opened'); },
+      next: (s) => {
+        this.shift.set(s);
+        this.shiftPromptOpen.set(false);
+        this.toast.showSuccess('Shift opened');
+        setTimeout(() => this.barcodeInput?.nativeElement.focus(), 50);
+      },
       error: () => this.toast.showError('Could not open shift'),
     });
   }
@@ -393,7 +449,7 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   private refreshShift(): void {
-    this.api.getCurrentShift().subscribe({ next: (s) => this.shift.set(s), error: () => {} });
+    this.api.getCurrentShift(this.branchId).subscribe({ next: (s) => this.shift.set(s), error: () => {} });
   }
 
   printReceipt(): void {

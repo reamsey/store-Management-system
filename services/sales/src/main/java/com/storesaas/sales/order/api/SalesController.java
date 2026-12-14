@@ -52,6 +52,12 @@ public class SalesController {
         return ApiResponse.ok(salesService.listShifts(branchId, new PageRequestParams(page, size, sortBy, direction)));
     }
 
+    @GetMapping("/shifts/current")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<ShiftDto> currentShift(@RequestParam(required = false) UUID branchId) {
+        return ApiResponse.ok(salesService.getCurrentOpenShift(branchId));
+    }
+
     @PostMapping("/shifts/open")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER', 'PLATFORM_ADMIN')")

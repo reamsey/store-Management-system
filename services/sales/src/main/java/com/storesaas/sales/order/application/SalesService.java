@@ -111,6 +111,15 @@ public class SalesService {
         return PaginationSupport.toPageResponse(page, mapper::toShiftDto);
     }
 
+    @Transactional(readOnly = true)
+    public ShiftDto getCurrentOpenShift(UUID branchId) {
+        String cashierUserId = currentCashierId();
+        var shift = branchId != null
+                ? shiftRepository.findFirstByBranchIdAndCashierUserIdAndStatus(branchId, cashierUserId, ShiftStatus.OPEN)
+                : shiftRepository.findFirstByCashierUserIdAndStatusOrderByOpenedAtDesc(cashierUserId, ShiftStatus.OPEN);
+        return shift.map(mapper::toShiftDto).orElse(null);
+    }
+
     @Transactional
     public SaleOrderDto createSaleOrder(CreateSaleOrderRequest request) {
         String cashierUserId = currentCashierId();

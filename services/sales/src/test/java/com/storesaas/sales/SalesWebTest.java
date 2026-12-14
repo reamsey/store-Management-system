@@ -93,6 +93,19 @@ class SalesWebTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.status").value("OPEN"));
 
+        // Current seller sees their own open shift; another seller in the same business sees null
+        mockMvc.perform(get("/v1/sales/shifts/current").param("branchId", branchId.toString()).with(cashierBiz1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andExpect(jsonPath("$.data.cashierUserId").value("cashier-sale-1"));
+
+        var cashier2 = jwt()
+                .jwt(j -> j.subject("cashier-sale-2").claim("business_id", "biz-sale-web-1"))
+                .authorities(new SimpleGrantedAuthority("ROLE_CASHIER"));
+        mockMvc.perform(get("/v1/sales/shifts/current").param("branchId", branchId.toString()).with(cashier2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+
         when(integrationGateway.resolveProductPricing(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new ResolvedPricing("Espresso", new BigDecimal("2.50"), new BigDecimal("0.80")));
         when(integrationGateway.initiatePayment(any(), any(), any(), any())).thenReturn(UUID.randomUUID());

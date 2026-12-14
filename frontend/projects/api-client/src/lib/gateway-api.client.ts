@@ -470,9 +470,11 @@ export class GatewayApiClient {
   }
 
   // Sales & POS
-  getCurrentShift(): Observable<CashierShiftDto | null> {
-    return this.unwrap(this.http.get<ApiResponse<PageResponse<CashierShiftDto>>>(this.url('sales', '/v1/sales/shifts'))).pipe(
-      map((page) => page.content.find((s) => s.status === 'OPEN') ?? null),
+  getCurrentShift(branchId?: string): Observable<CashierShiftDto | null> {
+    let params = new HttpParams();
+    if (branchId) params = params.set('branchId', branchId);
+    return this.unwrap(
+      this.http.get<ApiResponse<CashierShiftDto | null>>(this.url('sales', '/v1/sales/shifts/current'), { params }),
     );
   }
 
