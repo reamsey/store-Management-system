@@ -24,6 +24,13 @@ public interface CashierShiftRepository extends JpaRepository<CashierShift, UUID
             String cashierUserId,
             ShiftStatus status);
 
-    @Query("SELECT s FROM CashierShift s WHERE (:branchId IS NULL OR s.branchId = :branchId)")
-    Page<CashierShift> search(@Param("branchId") UUID branchId, Pageable pageable);
+    @Query("""
+            SELECT s FROM CashierShift s
+            WHERE (:branchId IS NULL OR s.branchId = :branchId)
+              AND (:cashierUserId IS NULL OR s.cashierUserId = :cashierUserId)
+            """)
+    Page<CashierShift> search(
+            @Param("branchId") UUID branchId,
+            @Param("cashierUserId") String cashierUserId,
+            Pageable pageable);
 }

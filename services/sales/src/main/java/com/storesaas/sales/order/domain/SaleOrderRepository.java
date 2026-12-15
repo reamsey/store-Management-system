@@ -23,9 +23,24 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, UUID> {
             SELECT o FROM SaleOrder o
             WHERE (:status IS NULL OR o.status = :status)
               AND (:branchId IS NULL OR o.branchId = :branchId)
+              AND (:shiftId IS NULL OR o.shiftId = :shiftId)
+              AND (:cashierUserId IS NULL OR o.cashierUserId = :cashierUserId)
+              AND (:productId IS NULL OR EXISTS (
+                    SELECT 1 FROM SaleOrderLine l
+                    WHERE l.saleOrder = o AND l.productId = :productId
+              ))
+              AND (:filterInvoice = false OR (
+                    LOWER(o.saleNumber) LIKE :invoicePattern
+                    OR (o.receiptNumber IS NOT NULL AND LOWER(o.receiptNumber) LIKE :invoicePattern)
+              ))
             """)
     Page<SaleOrder> search(
             @Param("status") SaleOrderStatus status,
             @Param("branchId") UUID branchId,
+            @Param("shiftId") UUID shiftId,
+            @Param("cashierUserId") String cashierUserId,
+            @Param("productId") UUID productId,
+            @Param("filterInvoice") boolean filterInvoice,
+            @Param("invoicePattern") String invoicePattern,
             Pageable pageable);
 }

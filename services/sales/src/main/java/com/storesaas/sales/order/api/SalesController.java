@@ -45,11 +45,13 @@ public class SalesController {
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<PageResponse<ShiftDto>> listShifts(
             @RequestParam(required = false) UUID branchId,
+            @RequestParam(defaultValue = "false") boolean mineOnly,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "openedAt") String sortBy,
             @RequestParam(defaultValue = "DESC") PageRequestParams.SortDirection direction) {
-        return ApiResponse.ok(salesService.listShifts(branchId, new PageRequestParams(page, size, sortBy, direction)));
+        return ApiResponse.ok(salesService.listShifts(
+                branchId, mineOnly, new PageRequestParams(page, size, sortBy, direction)));
     }
 
     @GetMapping("/shifts/current")
@@ -76,11 +78,17 @@ public class SalesController {
     public ApiResponse<PageResponse<SaleOrderDto>> listOrders(
             @RequestParam(required = false) SaleOrderStatus status,
             @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID shiftId,
+            @RequestParam(required = false) UUID productId,
+            @RequestParam(required = false) String invoiceNumber,
+            @RequestParam(defaultValue = "false") boolean mineOnly,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") PageRequestParams.SortDirection direction) {
-        return ApiResponse.ok(salesService.listOrders(status, branchId, new PageRequestParams(page, size, sortBy, direction)));
+        return ApiResponse.ok(salesService.listOrders(
+                status, branchId, shiftId, productId, invoiceNumber, mineOnly,
+                new PageRequestParams(page, size, sortBy, direction)));
     }
 
     @GetMapping("/orders/{id}")

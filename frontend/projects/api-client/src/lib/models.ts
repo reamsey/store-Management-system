@@ -27,6 +27,12 @@ export interface PageParams {
   direction?: 'ASC' | 'DESC';
   q?: string;
   categoryId?: string;
+  branchId?: string;
+  shiftId?: string;
+  productId?: string;
+  invoiceNumber?: string;
+  status?: string;
+  mineOnly?: boolean;
 }
 
 export interface DashboardSummary {
@@ -209,6 +215,7 @@ export interface CashierShiftDto {
   expectedCash: number;
   countedCash?: number;
   variance?: number;
+  varianceAmount?: number;
   currency: string;
   openedAt: string;
   closedAt?: string;
@@ -218,7 +225,9 @@ export interface SaleOrderDto {
   id: string;
   saleNumber: string;
   receiptNumber?: string;
+  shiftId?: string;
   branchId: string;
+  cashierUserId?: string;
   status: string;
   paymentMethod: string;
   currency: 'USD' | 'KHR';
@@ -226,6 +235,7 @@ export interface SaleOrderDto {
   discountTotal: number;
   taxAmount: number;
   totalAmount: number;
+  completedAt?: string;
   createdAt: string;
   lines: Array<{
     productId: string;

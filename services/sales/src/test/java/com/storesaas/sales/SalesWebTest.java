@@ -111,7 +111,7 @@ class SalesWebTest {
         when(integrationGateway.initiatePayment(any(), any(), any(), any())).thenReturn(UUID.randomUUID());
 
         // Create sale order -> PENDING_PAYMENT
-        mockMvc.perform(post("/v1/sales/orders")
+        var orderResult = mockMvc.perform(post("/v1/sales/orders")
                         .with(cashierBiz1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -123,6 +123,28 @@ class SalesWebTest {
                                 """.formatted(branchId, productId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
-                .andExpect(jsonPath("$.data.totalAmount").value(5.0));
+                .andExpect(jsonPath("$.data.totalAmount").value(5.0))
+                .andReturn();
+
+        String body = orderResult.getResponse().getContentAsString();
+        String saleNumber = body.replaceAll(".*\"saleNumber\":\"([^\"]+)\".*", "$1");
+        String shiftId = body.replaceAll(".*\"shiftId\":\"([^\"]+)\".*", "$1");
+
+        // Filter selling report by invoice number, shift, product, and mineOnly
+        mockMvc.perform(get("/v1/sales/orders")
+                        .param("invoiceNumber", saleNumber)
+                        .param("shiftId", shiftId)
+                        .param("productId", productId.toString())
+                        .param("mineOnly", "true")
+                        .with(cashierBiz1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].saleNumber").value(saleNumber));
+
+        mockMvc.perform(get("/v1/sales/orders")
+                        .param("mineOnly", "true")
+                        .with(cashier2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(0));
     }
 }

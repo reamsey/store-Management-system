@@ -22,6 +22,7 @@ export class App {
   readonly navItems: NavItem[] = [
     { labelKey: 'nav.sales', route: '/sell', roles: ['CASHIER', 'OWNER', 'MANAGER'] },
     { labelKey: 'pos.salesReturn', route: '/returns', roles: ['CASHIER', 'OWNER', 'MANAGER'] },
+    { labelKey: 'nav.reports', route: '/reports', roles: ['CASHIER', 'OWNER', 'MANAGER'] },
   ];
 
   logout(): void {

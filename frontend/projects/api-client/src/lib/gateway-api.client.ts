@@ -470,6 +470,17 @@ export class GatewayApiClient {
   }
 
   // Sales & POS
+  listShifts(params?: PageParams): Observable<PageResponse<CashierShiftDto>> {
+    let httpParams = this.pageParams(params);
+    if (params?.branchId) httpParams = httpParams.set('branchId', params.branchId);
+    if (params?.mineOnly) httpParams = httpParams.set('mineOnly', true);
+    return this.unwrap(
+      this.http.get<ApiResponse<PageResponse<CashierShiftDto>>>(this.url('sales', '/v1/sales/shifts'), {
+        params: httpParams,
+      }),
+    );
+  }
+
   getCurrentShift(branchId?: string): Observable<CashierShiftDto | null> {
     let params = new HttpParams();
     if (branchId) params = params.set('branchId', branchId);
@@ -503,9 +514,16 @@ export class GatewayApiClient {
   }
 
   listSaleOrders(params?: PageParams): Observable<PageResponse<SaleOrderDto>> {
+    let httpParams = this.pageParams(params);
+    if (params?.status) httpParams = httpParams.set('status', params.status);
+    if (params?.branchId) httpParams = httpParams.set('branchId', params.branchId);
+    if (params?.shiftId) httpParams = httpParams.set('shiftId', params.shiftId);
+    if (params?.productId) httpParams = httpParams.set('productId', params.productId);
+    if (params?.invoiceNumber) httpParams = httpParams.set('invoiceNumber', params.invoiceNumber);
+    if (params?.mineOnly) httpParams = httpParams.set('mineOnly', true);
     return this.unwrap(
       this.http.get<ApiResponse<PageResponse<SaleOrderDto>>>(this.url('sales', '/v1/sales/orders'), {
-        params: this.pageParams(params),
+        params: httpParams,
       }),
     );
   }

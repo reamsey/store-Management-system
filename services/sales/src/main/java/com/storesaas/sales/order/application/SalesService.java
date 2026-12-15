@@ -107,7 +107,13 @@ public class SalesService {
 
     @Transactional(readOnly = true)
     public PageResponse<ShiftDto> listShifts(UUID branchId, PageRequestParams params) {
-        Page<CashierShift> page = shiftRepository.search(branchId, PaginationSupport.toPageable(params));
+        return listShifts(branchId, false, params);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ShiftDto> listShifts(UUID branchId, boolean mineOnly, PageRequestParams params) {
+        String cashierUserId = mineOnly ? currentCashierId() : null;
+        Page<CashierShift> page = shiftRepository.search(branchId, cashierUserId, PaginationSupport.toPageable(params));
         return PaginationSupport.toPageResponse(page, mapper::toShiftDto);
     }
 
@@ -234,7 +240,24 @@ public class SalesService {
 
     @Transactional(readOnly = true)
     public PageResponse<SaleOrderDto> listOrders(SaleOrderStatus status, UUID branchId, PageRequestParams params) {
-        Page<SaleOrder> page = orderRepository.search(status, branchId, PaginationSupport.toPageable(params));
+        return listOrders(status, branchId, null, null, null, false, params);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<SaleOrderDto> listOrders(
+            SaleOrderStatus status,
+            UUID branchId,
+            UUID shiftId,
+            UUID productId,
+            String invoiceNumber,
+            boolean mineOnly,
+            PageRequestParams params) {
+        String cashierUserId = mineOnly ? currentCashierId() : null;
+        boolean filterInvoice = invoiceNumber != null && !invoiceNumber.isBlank();
+        String invoicePattern = filterInvoice ? "%" + invoiceNumber.trim().toLowerCase(Locale.ROOT) + "%" : "";
+        Page<SaleOrder> page = orderRepository.search(
+                status, branchId, shiftId, cashierUserId, productId, filterInvoice, invoicePattern,
+                PaginationSupport.toPageable(params));
         return PaginationSupport.toPageResponse(page, mapper::toOrderDto);
     }
 
