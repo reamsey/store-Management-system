@@ -173,7 +173,9 @@ export interface PurchaseOrderDto {
   status: string;
   totalAmount: number;
   currency: string;
+  approvedAt?: string;
   createdAt: string;
+  updatedAt?: string;
   lines: Array<{
     id?: string;
     productId: string;
@@ -192,6 +194,7 @@ export interface StockBalanceDto {
   reserved: number;
   available: number;
   reorderLevel?: number;
+  updatedAt?: string;
 }
 
 export interface StockMovementDto {
@@ -257,7 +260,9 @@ export interface PaymentDto {
   currency: string;
   qrPayload?: string;
   externalReference?: string;
+  completedAt?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface BusinessDto {

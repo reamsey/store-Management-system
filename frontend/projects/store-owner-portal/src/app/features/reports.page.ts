@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { GatewayApiClient, ProfitReport } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { KpiCardComponent, MoneyPipe } from 'ui';
+import { KpiCardComponent, MoneyPipe, formatDateTime } from 'ui';
 
 @Component({
   selector: 'app-reports-page',
@@ -10,7 +10,12 @@ import { KpiCardComponent, MoneyPipe } from 'ui';
   template: `
     <div class="sa-page">
       <div class="sa-toolbar">
-        <h2>{{ 'nav.reports' | t }}</h2>
+        <div>
+          <h2>{{ 'nav.reports' | t }}</h2>
+          @if (profit(); as p) {
+            <small style="color:#64748b">Period: {{ p.fromDate }} to {{ p.toDate }} | Updated: {{ generatedAt() }}</small>
+          }
+        </div>
         <a class="sa-btn sa-btn-primary" [href]="exportUrl" target="_blank" rel="noopener">
           Export Sales CSV
         </a>
@@ -30,11 +35,15 @@ import { KpiCardComponent, MoneyPipe } from 'ui';
 export class ReportsPageComponent implements OnInit {
   private readonly api = inject(GatewayApiClient);
   readonly profit = signal<ProfitReport | null>(null);
+  readonly generatedAt = signal(formatDateTime(new Date()));
   readonly exportUrl = this.api.getSalesExportUrl();
 
   ngOnInit(): void {
     this.api.getProfitReport().subscribe({
-      next: (r) => this.profit.set(r),
+      next: (r) => {
+        this.profit.set(r);
+        this.generatedAt.set(formatDateTime(new Date()));
+      },
       error: () => {},
     });
   }

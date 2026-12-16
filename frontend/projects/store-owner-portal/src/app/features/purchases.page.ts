@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { GatewayApiClient, ProductDto, PurchaseOrderDto, SupplierDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { DataTableComponent, TableColumn, ToastService } from 'ui';
+import { DataTableComponent, TableColumn, ToastService, formatDateTime } from 'ui';
 
 @Component({
   selector: 'app-purchases-page',
@@ -65,6 +65,8 @@ export class PurchasesPageComponent implements OnInit {
     { key: 'status', labelKey: 'common.status' },
     { key: 'totalAmount', labelKey: 'common.total' },
     { key: 'currency', labelKey: 'Currency' },
+    { key: 'createdAt', labelKey: 'Date & Time', render: (po) => formatDateTime(po.createdAt) },
+    { key: 'approvedAt', labelKey: 'Approved', render: (po) => formatDateTime(po.approvedAt) },
   ];
 
   ngOnInit(): void {

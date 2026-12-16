@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CashierShiftDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { DataTableComponent, TableColumn } from 'ui';
+import { DataTableComponent, TableColumn, formatDateTime } from 'ui';
 
 @Component({
   selector: 'app-sales-page',
@@ -17,7 +17,7 @@ import { DataTableComponent, TableColumn } from 'ui';
           <select [(ngModel)]="shiftId" (ngModelChange)="load()">
             <option value="">All Shifts</option>
             @for (s of shifts(); track s.id) {
-              <option [value]="s.id">{{ s.id.slice(0, 8) }} ({{ s.status }})</option>
+              <option [value]="s.id">{{ s.id.slice(0, 8) }} ({{ s.status }}) - {{ formatDate(s.openedAt) }}</option>
             }
           </select>
           <select [(ngModel)]="productId" (ngModelChange)="load()">
@@ -67,7 +67,13 @@ export class SalesPageComponent implements OnInit {
     { key: 'paymentMethod', labelKey: 'Method' },
     { key: 'totalAmount', labelKey: 'common.total' },
     { key: 'currency', labelKey: 'Currency' },
+    { key: 'createdAt', labelKey: 'Created Date & Time', render: (o) => formatDateTime(o.createdAt) },
+    { key: 'completedAt', labelKey: 'Completed Date & Time', render: (o) => formatDateTime(o.completedAt) },
   ];
+
+  formatDate(iso?: string): string {
+    return formatDateTime(iso);
+  }
 
   ngOnInit(): void {
     this.api.listShifts({ size: 50 }).subscribe({ next: (r) => this.shifts.set(r.content), error: () => {} });

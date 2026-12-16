@@ -1,12 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { GatewayApiClient, PlanDto, SubscriptionDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { MoneyPipe, ToastService } from 'ui';
+import { MoneyPipe, ToastService, UtcDatePipe } from 'ui';
 
 @Component({
   selector: 'app-subscription-page',
   standalone: true,
-  imports: [TranslatePipe, MoneyPipe],
+  imports: [TranslatePipe, MoneyPipe, UtcDatePipe],
   template: `
     <div class="sa-page">
       <h2>{{ 'nav.subscription' | t }}</h2>
@@ -14,6 +14,12 @@ import { MoneyPipe, ToastService } from 'ui';
         <div class="sa-card">
           <h3>Current Plan: {{ sub.planCode }}</h3>
           <p>Status: <strong>{{ sub.status }}</strong></p>
+          @if (sub.trialEndsAt) {
+            <p>Trial Ends: {{ sub.trialEndsAt | utcDate }}</p>
+          }
+          @if (sub.currentPeriodStart || sub.currentPeriodEnd) {
+            <p>Period: {{ sub.currentPeriodStart | utcDate }} to {{ sub.currentPeriodEnd | utcDate }}</p>
+          }
         </div>
       }
       <div class="sa-grid-kpi">

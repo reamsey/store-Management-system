@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { AuthService } from 'auth';
 import { I18nService, TranslatePipe } from 'i18n';
-import { MoneyPipe, ToastService } from 'ui';
+import { MoneyPipe, ToastService, UtcDatePipe } from 'ui';
 
 interface CartLine {
   product: ProductDto;
@@ -14,6 +14,7 @@ interface CartLine {
 interface HeldCart {
   id: string;
   label: string;
+  heldAt: string;
   lines: CartLine[];
   orderDiscount: number;
 }
@@ -21,13 +22,13 @@ interface HeldCart {
 @Component({
   selector: 'app-pos-terminal',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, MoneyPipe],
+  imports: [FormsModule, TranslatePipe, MoneyPipe, UtcDatePipe],
   template: `
     <div style="display:flex;flex-direction:column;gap:1rem">
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
         @if (shift(); as s) {
           <div>
-            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opening: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
+            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opened: {{ s.openedAt | utcDate }} | Opening: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center">
             <input type="number" step="0.01" [(ngModel)]="countedCash" [placeholder]="'pos.countedCash' | t" />
@@ -199,7 +200,16 @@ interface HeldCart {
         <div class="pos-card">
           <div class="receipt-80mm">
             <h4 style="text-align:center;margin:0">StoreSaaS POS Receipt</h4>
-            <p>Sale: {{ receipt.saleNumber }}<br />Status: {{ receipt.status }}</p>
+            <p>
+              Invoice: {{ receipt.saleNumber }}<br />
+              @if (receipt.receiptNumber) {
+                Receipt: {{ receipt.receiptNumber }}<br />
+              }
+              Date &amp; Time: {{ (receipt.completedAt || receipt.createdAt) | utcDate }}<br />
+              Method: {{ receipt.paymentMethod }}<br />
+              Cashier: {{ receipt.cashierUserId || sellerLabel() }}<br />
+              Status: {{ receipt.status }}
+            </p>
             <hr />
             @for (line of receipt.lines; track line.productId) {
               <div style="display:flex;justify-content:space-between">
@@ -369,6 +379,7 @@ export class PosTerminalPageComponent implements OnInit {
     const snapshot: HeldCart = {
       id: `${Date.now()}`,
       label: `Hold #${this.heldCarts().length + 1}`,
+      heldAt: new Date().toISOString(),
       lines: this.cart(),
       orderDiscount: this.orderDiscount,
     };

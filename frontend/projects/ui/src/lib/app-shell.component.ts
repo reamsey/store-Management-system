@@ -4,6 +4,7 @@ import { NotificationDto } from 'api-client';
 import { AuthService } from 'auth';
 import { LanguageSwitcherComponent, TranslatePipe } from 'i18n';
 import { ToastContainerComponent } from './toast-container.component';
+import { UtcDatePipe } from './pipes';
 
 export interface NavItem {
   labelKey: string;
@@ -15,7 +16,7 @@ export interface NavItem {
 @Component({
   selector: 'sa-app-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, LanguageSwitcherComponent, TranslatePipe, ToastContainerComponent],
+  imports: [RouterLink, RouterLinkActive, LanguageSwitcherComponent, TranslatePipe, ToastContainerComponent, UtcDatePipe],
   template: `
     <div class="sa-layout">
       <aside class="sa-sidebar">
@@ -78,6 +79,7 @@ export interface NavItem {
                         <div class="sa-notif-item" [class.unread]="!n.readFlag">
                           <div class="sa-notif-title">{{ n.title }}</div>
                           <div class="sa-notif-msg">{{ n.message }}</div>
+                          <small style="color:#64748b">{{ n.createdAt | utcDate }}</small>
                         </div>
                       }
                     }

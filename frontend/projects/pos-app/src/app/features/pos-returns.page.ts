@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { GatewayApiClient } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { ToastService } from 'ui';
+import { ToastService, formatDateTime } from 'ui';
 
 @Component({
   selector: 'app-pos-returns',
@@ -47,8 +47,11 @@ export class PosReturnsPageComponent {
         lines: [{ productId: this.productId, qty: Number(this.qty) }],
       })
       .subscribe({
-        next: () => {
-          this.statusMsg.set('Return recorded.');
+        next: (res) => {
+          const ret = res as { returnNumber?: string; confirmedAt?: string } | null;
+          const label = ret?.returnNumber ? `Return ${ret.returnNumber} recorded` : 'Return recorded';
+          const when = formatDateTime(ret?.confirmedAt ?? new Date());
+          this.statusMsg.set(`${label} (${when}).`);
           this.toast.showSuccess('Sales return submitted');
         },
         error: () => this.toast.showError('Return failed'),

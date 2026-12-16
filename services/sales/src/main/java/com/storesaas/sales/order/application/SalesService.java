@@ -345,8 +345,14 @@ public class SalesService {
 
     private String buildPrintablePayload(SaleOrder order, String receiptNumber) {
         StringBuilder sb = new StringBuilder();
+        Instant issuedAt = order.getCompletedAt() != null ? order.getCompletedAt() : Instant.now();
         sb.append("RECEIPT ").append(receiptNumber).append("\n");
         sb.append("SALE ").append(order.getSaleNumber()).append("\n");
+        sb.append("DATE ").append(issuedAt).append("\n");
+        if (order.getShiftId() != null) {
+            sb.append("SHIFT ").append(order.getShiftId()).append("\n");
+        }
+        sb.append("METHOD ").append(order.getPaymentMethod()).append("\n");
         for (SaleOrderLine l : order.getLines()) {
             sb.append(l.getProductName()).append(" x").append(l.getQty())
                     .append(" = ").append(l.getLineTotal()).append(" ").append(order.getCurrency()).append("\n");

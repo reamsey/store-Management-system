@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CashierShiftDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { AuthService } from 'auth';
 import { TranslatePipe } from 'i18n';
-import { MoneyPipe, ToastService } from 'ui';
+import { MoneyPipe, ToastService, formatDateTime } from 'ui';
 
 interface ProductSalesSummary {
   productId: string;
@@ -24,7 +24,7 @@ interface ProductSalesSummary {
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
         <div>
           <h2 style="margin:0">Cashier Selling Report</h2>
-          <small style="color:#64748b">Seller: {{ sellerLabel() }}</small>
+          <small style="color:#64748b">Seller: {{ sellerLabel() }} | Updated: {{ reportTimestamp() }}</small>
         </div>
         <div style="display:flex;gap:0.5rem">
           <button type="button" class="pos-btn" (click)="reloadAll()">{{ 'common.refresh' | t }}</button>
@@ -123,18 +123,19 @@ interface ProductSalesSummary {
                 <th style="padding:0.6rem">Method</th>
                 <th style="padding:0.6rem">{{ 'common.status' | t }}</th>
                 <th style="padding:0.6rem">{{ 'common.total' | t }}</th>
-                <th style="padding:0.6rem">Date</th>
+                <th style="padding:0.6rem">Created Date &amp; Time</th>
+                <th style="padding:0.6rem">Completed Date &amp; Time</th>
                 <th class="no-print" style="padding:0.6rem">{{ 'common.actions' | t }}</th>
               </tr>
             </thead>
             <tbody>
               @if (loading()) {
                 <tr>
-                  <td colspan="9" style="padding:1rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
+                  <td colspan="10" style="padding:1rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
                 </tr>
               } @else if (filteredOrders().length === 0) {
                 <tr>
-                  <td colspan="9" style="padding:1rem;text-align:center;color:#64748b">{{ 'common.empty' | t }}</td>
+                  <td colspan="10" style="padding:1rem;text-align:center;color:#64748b">{{ 'common.empty' | t }}</td>
                 </tr>
               } @else {
                 @for (o of filteredOrders(); track o.id) {
@@ -147,6 +148,7 @@ interface ProductSalesSummary {
                     <td style="padding:0.6rem">{{ o.status }}</td>
                     <td style="padding:0.6rem"><strong>{{ o.totalAmount | money }}</strong></td>
                     <td style="padding:0.6rem">{{ formatDate(o.createdAt) }}</td>
+                    <td style="padding:0.6rem">{{ formatDate(o.completedAt) }}</td>
                     <td class="no-print" style="padding:0.6rem">
                       <button type="button" class="pos-btn" (click)="selectedReceipt.set(o)">{{ 'pos.receipt' | t }}</button>
                     </td>
@@ -246,6 +248,13 @@ interface ProductSalesSummary {
               <p>
                 Invoice: {{ receipt.saleNumber }}<br />
                 Receipt: {{ receipt.receiptNumber || '-' }}<br />
+                Date &amp; Time: {{ formatDate(receipt.completedAt || receipt.createdAt) }}<br />
+                @if (receipt.completedAt && receipt.createdAt) {
+                  Created: {{ formatDate(receipt.createdAt) }}<br />
+                }
+                Shift: {{ shortShift(receipt.shiftId) }}<br />
+                Method: {{ receipt.paymentMethod }}<br />
+                Cashier: {{ receipt.cashierUserId || sellerLabel() }}<br />
                 Status: {{ receipt.status }}
               </p>
               <hr />
@@ -281,6 +290,7 @@ export class PosReportsPageComponent implements OnInit {
   readonly products = signal<ProductDto[]>([]);
   readonly loading = signal(false);
   readonly selectedReceipt = signal<SaleOrderDto | null>(null);
+  readonly reportTimestamp = signal(formatDateTime(new Date()));
 
   readonly sellerLabel = computed(() => this.auth.user()?.fullName || this.auth.user()?.username || 'Cashier');
 
@@ -417,6 +427,7 @@ export class PosReportsPageComponent implements OnInit {
       .subscribe({
         next: (r) => {
           this.orders.set(r.content);
+          this.reportTimestamp.set(formatDateTime(new Date()));
           this.loading.set(false);
         },
         error: () => {
@@ -463,8 +474,7 @@ export class PosReportsPageComponent implements OnInit {
   }
 
   formatDate(iso?: string): string {
-    if (!iso) return '-';
-    return new Date(iso).toLocaleString();
+    return formatDateTime(iso);
   }
 
   printReport(): void {

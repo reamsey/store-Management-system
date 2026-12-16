@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { MoneyPipe } from './pipes';
+import { MoneyPipe, UtcDatePipe, formatDateTime } from './pipes';
 import { I18nService } from 'i18n';
 
 describe('MoneyPipe', () => {
@@ -15,5 +15,18 @@ describe('MoneyPipe', () => {
     i18n.setExchangeRate(4050);
     i18n.setCurrency('KHR');
     expect(pipe.transform(2, 'USD')).toBe('៛8,100');
+  });
+});
+
+describe('UtcDatePipe & formatDateTime', () => {
+  it('formats ISO datetime strings with date and time including seconds', () => {
+    const pipe = new UtcDatePipe();
+    expect(pipe.transform(undefined)).toBe('-');
+    expect(pipe.transform(null)).toBe('-');
+
+    const formatted = formatDateTime('2026-12-15T03:22:16Z');
+    expect(formatted).toContain('2026');
+    expect(formatted).toMatch(/\d{2}:\d{2}:\d{2}/);
+    expect(pipe.transform('2026-12-15T03:22:16Z')).toBe(formatted);
   });
 });

@@ -1,12 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { BusinessDto, GatewayApiClient } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { ToastService } from 'ui';
+import { ToastService, UtcDatePipe } from 'ui';
 
 @Component({
   selector: 'app-businesses-page',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, UtcDatePipe],
   template: `
     <div class="adm-page">
       <div style="display:flex;justify-content:space-between;align-items:center">
@@ -20,6 +20,7 @@ import { ToastService } from 'ui';
               <th style="text-align:left;padding:0.5rem">Name</th>
               <th style="text-align:left;padding:0.5rem">Currency</th>
               <th style="text-align:left;padding:0.5rem">{{ 'common.status' | t }}</th>
+              <th style="text-align:left;padding:0.5rem">Created Date &amp; Time</th>
               <th style="text-align:left;padding:0.5rem">{{ 'common.actions' | t }}</th>
             </tr>
           </thead>
@@ -29,6 +30,7 @@ import { ToastService } from 'ui';
                 <td style="padding:0.65rem">{{ b.name }}</td>
                 <td style="padding:0.65rem">{{ b.defaultCurrency }}</td>
                 <td style="padding:0.65rem">{{ b.status }}</td>
+                <td style="padding:0.65rem">{{ b.createdAt | utcDate }}</td>
                 <td style="padding:0.65rem;display:flex;gap:0.4rem">
                   <button type="button" class="adm-btn adm-btn-danger" (click)="suspend(b.id)">Suspend</button>
                   <button type="button" class="adm-btn adm-btn-primary" (click)="activate(b.id)">Activate</button>

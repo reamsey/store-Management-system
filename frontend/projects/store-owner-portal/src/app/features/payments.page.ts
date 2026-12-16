@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { GatewayApiClient, PaymentDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { DataTableComponent, TableColumn } from 'ui';
+import { DataTableComponent, TableColumn, formatDateTime } from 'ui';
 
 @Component({
   selector: 'app-payments-page',
@@ -28,6 +28,8 @@ export class PaymentsPageComponent implements OnInit {
     { key: 'status', labelKey: 'common.status' },
     { key: 'amount', labelKey: 'common.total' },
     { key: 'currency', labelKey: 'Currency' },
+    { key: 'createdAt', labelKey: 'Date & Time', render: (p) => formatDateTime(p.createdAt) },
+    { key: 'completedAt', labelKey: 'Completed', render: (p) => formatDateTime(p.completedAt) },
   ];
 
   ngOnInit(): void { this.load(); }

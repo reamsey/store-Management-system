@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { GatewayApiClient, StockBalanceDto, StockMovementDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { DataTableComponent, TableColumn } from 'ui';
+import { DataTableComponent, TableColumn, formatDateTime } from 'ui';
 
 @Component({
   selector: 'app-inventory-page',
@@ -36,6 +36,7 @@ export class InventoryPageComponent implements OnInit {
     { key: 'onHand', labelKey: 'On Hand' },
     { key: 'reserved', labelKey: 'Reserved' },
     { key: 'available', labelKey: 'Available' },
+    { key: 'updatedAt', labelKey: 'Updated', render: (b) => formatDateTime(b.updatedAt) },
   ];
 
   readonly movementColumns: TableColumn<StockMovementDto>[] = [
@@ -44,6 +45,7 @@ export class InventoryPageComponent implements OnInit {
     { key: 'productId', labelKey: 'Product' },
     { key: 'qty', labelKey: 'Qty' },
     { key: 'unitCost', labelKey: 'Unit Cost' },
+    { key: 'createdAt', labelKey: 'Date & Time', render: (m) => formatDateTime(m.createdAt) },
   ];
 
   ngOnInit(): void {

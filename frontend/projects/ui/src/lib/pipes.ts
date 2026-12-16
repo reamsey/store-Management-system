@@ -17,25 +17,30 @@ export class MoneyPipe implements PipeTransform {
   }
 }
 
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) {
+    return '-';
+  }
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  return date.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
 @Pipe({
   name: 'utcDate',
   standalone: true,
 })
 export class UtcDatePipe implements PipeTransform {
   transform(value: string | Date | null | undefined): string {
-    if (!value) {
-      return '-';
-    }
-    const date = typeof value === 'string' ? new Date(value) : value;
-    if (Number.isNaN(date.getTime())) {
-      return String(value);
-    }
-    return date.toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatDateTime(value);
   }
 }
