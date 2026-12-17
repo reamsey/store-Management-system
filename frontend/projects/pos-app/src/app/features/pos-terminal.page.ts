@@ -30,8 +30,12 @@ interface HeldCart {
           <div>
             <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opened: {{ s.openedAt | utcDate }} | Deposit: {{ formatShiftDeposit(s) }} | Expected: {{ i18n.formatMoney(s.expectedCash, 'USD') }} ({{ i18n.formatMoney(i18n.convertAmount(s.expectedCash, 'USD', 'KHR'), 'KHR') }})
           </div>
-          <div style="display:flex;gap:0.5rem;align-items:center">
-            <input type="number" step="0.01" [(ngModel)]="countedCash" [placeholder]="'pos.countedCash' | t" />
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+            <label style="font-size:0.85rem;color:#475569">Counted USD ($):</label>
+            <input type="number" min="0" step="0.01" [(ngModel)]="countedCashUsd" style="width:95px" placeholder="0" />
+            <label style="font-size:0.85rem;color:#475569">Counted KHR (៛):</label>
+            <input type="number" min="0" step="100" [(ngModel)]="countedCashKhr" style="width:115px" placeholder="0" />
+            <small style="color:#475569">(= {{ i18n.formatMoney(combinedCountedUsd(), 'USD') }})</small>
             <button type="button" class="pos-btn pos-btn-warn" (click)="closeShift()">{{ 'pos.closeShift' | t }}</button>
           </div>
         } @else {
@@ -222,9 +226,21 @@ interface HeldCart {
             <p><strong>Total:</strong> {{ i18n.formatMoney(grandTotalUsd(), 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(grandTotalUsd(), 'USD', 'KHR'), 'KHR') }}</p>
             @if (paymentMethod === 'CASH') {
               <div style="margin-bottom:0.75rem">
-                <label>{{ 'pos.amountTendered' | t }} (USD)</label>
-                <input type="number" step="0.01" [(ngModel)]="amountTendered" style="width:100%;padding:0.45rem" />
-                <p><strong>{{ 'pos.changeDue' | t }}:</strong> {{ i18n.formatMoney(Math.max(0, amountTendered - grandTotalUsd()), 'USD') }}</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;margin-bottom:0.5rem">
+                  <div>
+                    <label style="display:block;font-size:0.85rem;margin-bottom:0.2rem">{{ 'pos.amountTendered' | t }} (USD $)</label>
+                    <input type="number" min="0" step="0.01" [(ngModel)]="amountTenderedUsd" style="width:100%;padding:0.45rem" />
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:0.85rem;margin-bottom:0.2rem">{{ 'pos.amountTendered' | t }} (KHR ៛)</label>
+                    <input type="number" min="0" step="100" [(ngModel)]="amountTenderedKhr" style="width:100%;padding:0.45rem" />
+                  </div>
+                </div>
+                <p style="margin:0">
+                  <strong>{{ 'pos.changeDue' | t }}:</strong>
+                  {{ i18n.formatMoney(cashChangeDueUsd(), 'USD') }} /
+                  {{ i18n.formatMoney(i18n.convertAmount(cashChangeDueUsd(), 'USD', 'KHR'), 'KHR') }}
+                </p>
               </div>
             }
             @if (paymentMethod === 'KHQR') {
@@ -358,10 +374,12 @@ export class PosTerminalPageComponent implements OnInit {
   barcodeQuery = '';
   openingCashUsd = 50;
   openingCashKhr = 0;
-  countedCash = 50;
+  countedCashUsd = 50;
+  countedCashKhr = 0;
   orderDiscount = 0;
   paymentMethod: 'CASH' | 'KHQR' | 'BANK_TRANSFER' = 'CASH';
-  amountTendered = 0;
+  amountTenderedUsd = 0;
+  amountTenderedKhr = 0;
   branchId = '22222222-2222-2222-2222-222222222221';
 
   readonly filteredProducts = computed(() => {
@@ -458,6 +476,8 @@ export class PosTerminalPageComponent implements OnInit {
       next: (s) => {
         this.shift.set(s);
         if (s) {
+          this.countedCashUsd = s.openingCashUsd ?? s.openingCash;
+          this.countedCashKhr = s.openingCashKhr ?? 0;
           this.loadOpenShiftSales(s.id);
         } else {
           this.openShiftOrders.set([]);
@@ -498,9 +518,21 @@ export class PosTerminalPageComponent implements OnInit {
     }
   }
 
-  combinedOpeningUsd(): number {
+  combineUsdKhr(usd: number, khr: number): number {
     const rate = this.i18n.exchangeRateKhr() || 4050;
-    return Number((Number(this.openingCashUsd || 0) + Number(this.openingCashKhr || 0) / rate).toFixed(2));
+    return Number((Number(usd || 0) + Number(khr || 0) / rate).toFixed(2));
+  }
+
+  combinedOpeningUsd(): number {
+    return this.combineUsdKhr(this.openingCashUsd, this.openingCashKhr);
+  }
+
+  combinedCountedUsd(): number {
+    return this.combineUsdKhr(this.countedCashUsd, this.countedCashKhr);
+  }
+
+  cashChangeDueUsd(): number {
+    return Math.max(0, Number((this.combineUsdKhr(this.amountTenderedUsd, this.amountTenderedKhr) - this.grandTotalUsd()).toFixed(2)));
   }
 
   formatShiftDeposit(shift: CashierShiftDto): string {
@@ -522,6 +554,8 @@ export class PosTerminalPageComponent implements OnInit {
       .subscribe({
         next: (s) => {
           this.shift.set(s);
+          this.countedCashUsd = s.openingCashUsd ?? s.openingCash;
+          this.countedCashKhr = s.openingCashKhr ?? 0;
           this.openShiftOrders.set([]);
           this.loadOpenShiftSales(s.id);
           this.shiftPromptOpen.set(false);
@@ -535,11 +569,11 @@ export class PosTerminalPageComponent implements OnInit {
   closeShift(): void {
     const active = this.shift();
     if (!active) return;
-    this.api.closeShift(active.id, Number(this.countedCash)).subscribe({
+    this.api.closeShift(active.id, this.combinedCountedUsd()).subscribe({
       next: (s) => {
         this.shift.set(null);
         this.openShiftOrders.set([]);
-        this.toast.showInfo(`Shift closed. Variance: ${s.variance ?? 0}`);
+        this.toast.showInfo(`Shift closed. Variance: ${s.variance ?? s.varianceAmount ?? 0}`);
       },
       error: () => this.toast.showError('Could not close shift'),
     });
@@ -604,7 +638,8 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   openCheckout(): void {
-    this.amountTendered = this.grandTotalUsd();
+    this.amountTenderedUsd = this.grandTotalUsd();
+    this.amountTenderedKhr = 0;
     this.checkoutOpen.set(true);
   }
 
