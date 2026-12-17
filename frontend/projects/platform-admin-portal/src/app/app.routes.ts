@@ -16,6 +16,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/plans.page').then((m) => m.PlansPageComponent),
   },
   {
+    path: 'units',
+    canActivate: [roleGuard(adminOnly)],
+    loadComponent: () => import('./features/units.page').then((m) => m.UnitsPageComponent),
+  },
+  {
     path: 'users',
     canActivate: [roleGuard(adminOnly)],
     loadComponent: () => import('./features/users.page').then((m) => m.UsersPageComponent),

@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CategoryDto, GatewayApiClient, ProductDto } from 'api-client';
+import { CategoryDto, GatewayApiClient, ProductDto, UnitDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
 import { ProductImageComponent, ToastService } from 'ui';
 
@@ -31,6 +31,15 @@ import { ProductImageComponent, ToastService } from 'ui';
             <option value="">Auto-create "General"</option>
             @for (c of categories(); track c.id) {
               <option [value]="c.id">{{ c.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="sa-field">
+          <label>Unit</label>
+          <select name="unitId" [(ngModel)]="unitId">
+            <option value="">Select Unit...</option>
+            @for (u of units(); track u.id) {
+              <option [value]="u.id">{{ u.nameEn }} ({{ u.nameKm }}) — {{ u.code }}</option>
             }
           </select>
         </div>
@@ -88,6 +97,7 @@ import { ProductImageComponent, ToastService } from 'ui';
                 <th style="padding:0.7rem">SKU</th>
                 <th style="padding:0.7rem">{{ 'nav.products' | t }}</th>
                 <th style="padding:0.7rem">Category</th>
+                <th style="padding:0.7rem">Unit</th>
                 <th style="padding:0.7rem">Barcode</th>
                 <th style="padding:0.7rem">Cost</th>
                 <th style="padding:0.7rem">Price</th>
@@ -98,11 +108,11 @@ import { ProductImageComponent, ToastService } from 'ui';
             <tbody>
               @if (loading()) {
                 <tr>
-                  <td colspan="9" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
+                  <td colspan="10" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
                 </tr>
               } @else if (rows().length === 0) {
                 <tr>
-                  <td colspan="9" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
+                  <td colspan="10" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
                 </tr>
               } @else {
                 @for (p of rows(); track p.id) {
@@ -113,6 +123,7 @@ import { ProductImageComponent, ToastService } from 'ui';
                     <td style="padding:0.7rem">{{ p.sku }}</td>
                     <td style="padding:0.7rem">{{ p.name }}</td>
                     <td style="padding:0.7rem">{{ getCategoryName(p.categoryId) }}</td>
+                    <td style="padding:0.7rem">{{ getUnitName(p.unitId) }}</td>
                     <td style="padding:0.7rem">{{ p.barcode || '-' }}</td>
                     <td style="padding:0.7rem">{{ p.costPrice }}</td>
                     <td style="padding:0.7rem">{{ p.sellingPrice }}</td>
@@ -202,6 +213,7 @@ export class ProductsPageComponent implements OnInit {
 
   readonly rows = signal<ProductDto[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
+  readonly units = signal<UnitDto[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly page = signal(0);
@@ -214,6 +226,7 @@ export class ProductsPageComponent implements OnInit {
   searchQuery = '';
   filterCategoryId = '';
   categoryId = '';
+  unitId = '';
   sku = '';
   name = '';
   barcode = '';
@@ -225,7 +238,21 @@ export class ProductsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCategories();
+    this.loadUnits();
     this.load(0);
+  }
+
+  loadUnits(): void {
+    this.api.listUnits(true).subscribe({
+      next: (res) => {
+        this.units.set(res);
+        if (res.length && !this.unitId) {
+          const preferred = res.find((u) => u.code === 'PCS') ?? res[0];
+          this.unitId = preferred.id;
+        }
+      },
+      error: () => {},
+    });
   }
 
   loadCategories(): void {
@@ -265,6 +292,12 @@ export class ProductsPageComponent implements OnInit {
     return this.categories().find((c) => c.id === catId)?.name ?? '-';
   }
 
+  getUnitName(uId?: string): string {
+    if (!uId) return '-';
+    const unit = this.units().find((u) => u.id === uId);
+    return unit ? `${unit.nameEn} (${unit.nameKm})` : '-';
+  }
+
   onPictureSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
@@ -283,6 +316,7 @@ export class ProductsPageComponent implements OnInit {
   startEdit(product: ProductDto): void {
     this.editingProduct.set(product);
     this.categoryId = product.categoryId ?? this.categories()[0]?.id ?? '';
+    this.unitId = product.unitId ?? this.units()[0]?.id ?? '';
     this.sku = product.sku === '-' ? '' : product.sku;
     this.name = product.name;
     this.barcode = product.barcode ?? '';
@@ -297,6 +331,8 @@ export class ProductsPageComponent implements OnInit {
 
   resetForm(): void {
     this.editingProduct.set(null);
+    const defaultUnit = this.units().find((u) => u.code === 'PCS') ?? this.units()[0];
+    this.unitId = defaultUnit?.id ?? '';
     this.sku = '';
     this.name = '';
     this.barcode = '';
@@ -355,6 +391,7 @@ export class ProductsPageComponent implements OnInit {
             id: editing.id,
             name: this.name.trim(),
             categoryId: catId,
+            unitId: this.unitId || undefined,
             variantId: editing.variantId,
             sku: this.sku.trim(),
             barcodeId: editing.barcodeId,
@@ -387,6 +424,7 @@ export class ProductsPageComponent implements OnInit {
         this.api
           .createCatalogProduct({
             categoryId: catId,
+            unitId: this.unitId || undefined,
             sku: this.sku.trim(),
             name: this.name.trim(),
             barcode: this.barcode.trim() || undefined,

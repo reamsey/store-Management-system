@@ -22,6 +22,7 @@ export class App {
   readonly navItems: NavItem[] = [
     { labelKey: 'nav.businesses', route: '/businesses', roles: ['PLATFORM_ADMIN'] },
     { labelKey: 'nav.plans', route: '/plans', roles: ['PLATFORM_ADMIN'] },
+    { labelKey: 'nav.units', route: '/units', roles: ['PLATFORM_ADMIN'] },
     { labelKey: 'nav.users', route: '/users', roles: ['PLATFORM_ADMIN'] },
     { labelKey: 'nav.moderation', route: '/moderation', roles: ['PLATFORM_ADMIN'] },
     { labelKey: 'nav.platformReports', route: '/reports', roles: ['PLATFORM_ADMIN'] },

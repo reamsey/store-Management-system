@@ -29,6 +29,7 @@ import {
   StockMovementDto,
   SubscriptionDto,
   SupplierDto,
+  UnitDto,
   UpdateCatalogProductInput,
   UpdateUserInput,
   UserProfileDto,
@@ -179,6 +180,7 @@ export class GatewayApiClient {
         this.http.put<ApiResponse<RawBackendProduct>>(this.url('product-service', `/v1/products/${input.id}`), {
           name: input.name,
           categoryId: input.categoryId,
+          unitId: input.unitId ?? null,
           primaryImageMediaId: input.primaryImageMediaId,
           active: true,
         }),
@@ -254,6 +256,7 @@ export class GatewayApiClient {
       this.http.post<ApiResponse<RawBackendProduct>>(this.url('product-service', '/v1/products'), {
         name: input.name,
         categoryId: input.categoryId,
+        unitId: input.unitId ?? null,
         primaryImageMediaId: input.primaryImageMediaId,
         active: true,
       }),
@@ -297,6 +300,7 @@ export class GatewayApiClient {
                   name: product.name,
                   barcode: input.barcode,
                   categoryId: product.categoryId,
+                  unitId: product.unitId ?? input.unitId,
                   costPrice: input.costPrice,
                   sellingPrice: input.sellingPrice,
                   currency,
@@ -366,6 +370,7 @@ export class GatewayApiClient {
       barcode: primaryBarcode?.code ?? raw.barcode,
       categoryId: raw.categoryId,
       brandId: raw.brandId,
+      unitId: raw.unitId,
       costPrice: Number(primaryPrice?.costPrice ?? raw.costPrice ?? 0),
       sellingPrice: Number(primaryPrice?.sellingPrice ?? raw.sellingPrice ?? 0),
       currency: primaryPrice?.currency ?? raw.currency ?? 'USD',
@@ -384,6 +389,43 @@ export class GatewayApiClient {
 
   listBrands(): Observable<PageResponse<BrandDto>> {
     return this.unwrap(this.http.get<ApiResponse<PageResponse<BrandDto>>>(this.url('product-service', '/v1/brands')));
+  }
+
+  listUnits(activeOnly = true): Observable<UnitDto[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<UnitDto[]>>(this.url('reference-data', '/v1/units'), {
+        params: new HttpParams().set('activeOnly', activeOnly),
+      }),
+    );
+  }
+
+  createUnit(body: {
+    code: string;
+    nameEn: string;
+    nameKm: string;
+    baseUnitCode?: string;
+    conversionToBase: number;
+    active?: boolean;
+  }): Observable<UnitDto> {
+    return this.unwrap(this.http.post<ApiResponse<UnitDto>>(this.url('reference-data', '/v1/units'), body));
+  }
+
+  updateUnit(
+    id: string,
+    body: {
+      code: string;
+      nameEn: string;
+      nameKm: string;
+      baseUnitCode?: string;
+      conversionToBase: number;
+      active?: boolean;
+    },
+  ): Observable<UnitDto> {
+    return this.unwrap(this.http.put<ApiResponse<UnitDto>>(this.url('reference-data', `/v1/units/${id}`), body));
+  }
+
+  deleteUnit(id: string): Observable<void> {
+    return this.http.delete<void>(this.url('reference-data', `/v1/units/${id}`));
   }
 
   // Media

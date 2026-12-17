@@ -63,7 +63,7 @@ class ReferenceDataIntegrationIT extends AbstractIntegrationTest {
                 .contains("USD", "KHR");
         assertThat(unitRepository.findAllByOrderByCodeAsc())
                 .extracting(Unit::getCode)
-                .contains("PCS", "BOX", "KG", "G", "L", "ML");
+                .contains("PCS", "BOX", "KG", "G", "L", "ML", "CAN", "BOTTLE", "PACK", "BAG", "CUP", "DOZEN", "TRAY", "CARTON");
         assertThat(productTypeRepository.findAllByOrderByCodeAsc())
                 .extracting(ProductType::getCode)
                 .contains("PHYSICAL", "SERVICE", "COMBO");

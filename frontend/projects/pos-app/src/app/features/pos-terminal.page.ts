@@ -1,6 +1,6 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
+import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto, UnitDto } from 'api-client';
 import { AuthService } from 'auth';
 import { I18nService, TranslatePipe } from 'i18n';
 import { MoneyPipe, ProductImageComponent, ToastService, UtcDatePipe } from 'ui';
@@ -97,7 +97,7 @@ interface HeldCart {
                     <sa-product-image [mediaId]="p.imageMediaId" [name]="p.name" [size]="92" />
                   </div>
                   <strong>{{ p.name }}</strong>
-                  <small>{{ p.sku }}</small>
+                  <small>{{ p.sku }}@if (unitName(p.unitId); as u) { · {{ u }} }</small>
                   <span>{{ p.sellingPrice | money }}</span>
                 </button>
               }
@@ -139,7 +139,9 @@ interface HeldCart {
                 <sa-product-image [mediaId]="line.product.imageMediaId" [name]="line.product.name" [size]="38" />
                 <div>
                   <strong>{{ line.product.name }}</strong>
-                  <div style="font-size:0.8rem;color:#64748b">{{ line.product.sellingPrice | money }} x {{ line.qty }}</div>
+                  <div style="font-size:0.8rem;color:#64748b">
+                    {{ line.product.sellingPrice | money }}@if (unitName(line.product.unitId); as u) { / {{ u }} } x {{ line.qty }}
+                  </div>
                 </div>
               </div>
               <div style="display:flex;gap:0.35rem;align-items:center">
@@ -361,6 +363,7 @@ export class PosTerminalPageComponent implements OnInit {
   readonly products = signal<ProductDto[]>([]);
   readonly productsLoading = signal(false);
   readonly categories = signal<CategoryDto[]>([]);
+  readonly units = signal<UnitDto[]>([]);
   readonly selectedCategoryId = signal('');
   readonly currentPage = signal(0);
   readonly pageSize = 12;
@@ -459,6 +462,12 @@ export class PosTerminalPageComponent implements OnInit {
       },
     });
     this.api.listCategories().subscribe({ next: (c) => this.categories.set(c.content), error: () => {} });
+    this.api.listUnits(true).subscribe({ next: (u) => this.units.set(u), error: () => {} });
+  }
+
+  unitName(unitId?: string): string {
+    if (!unitId) return '';
+    return this.units().find((u) => u.id === unitId)?.nameEn ?? '';
   }
 
   selectCategory(categoryId: string): void {

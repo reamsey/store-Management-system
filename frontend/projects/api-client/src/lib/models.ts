@@ -77,6 +77,7 @@ export interface ProductDto {
   barcode?: string;
   categoryId?: string;
   brandId?: string;
+  unitId?: string;
   costPrice: number;
   sellingPrice: number;
   currency: 'USD' | 'KHR';
@@ -90,6 +91,7 @@ export interface RawBackendProduct {
   name: string;
   categoryId?: string;
   brandId?: string;
+  unitId?: string;
   primaryImageMediaId?: string;
   active: boolean;
   sku?: string;
@@ -111,6 +113,7 @@ export interface CreateCatalogProductInput {
   name: string;
   sku: string;
   categoryId: string;
+  unitId?: string;
   barcode?: string;
   costPrice: number;
   sellingPrice: number;
@@ -122,6 +125,7 @@ export interface UpdateCatalogProductInput {
   id: string;
   name: string;
   categoryId: string;
+  unitId?: string;
   variantId?: string;
   sku: string;
   barcodeId?: string;
@@ -146,6 +150,16 @@ export interface BrandDto {
   id: string;
   code: string;
   name: string;
+}
+
+export interface UnitDto {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameKm: string;
+  baseUnitCode?: string;
+  conversionToBase: number;
+  active: boolean;
 }
 
 export interface SupplierDto {
