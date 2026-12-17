@@ -12,6 +12,7 @@ import {
   CreateCatalogProductInput,
   CreateUserInput,
   CustomerDto,
+  DailyClosingReportDto,
   DashboardSummary,
   NotificationDto,
   PageParams,
@@ -21,12 +22,15 @@ import {
   ProductDto,
   ProfitReport,
   PurchaseOrderDto,
+  PurchaseReportRowDto,
   RawBackendProduct,
   RoleAssignmentDto,
   RoleDto,
   SaleOrderDto,
+  SalesReportRowDto,
   StockBalanceDto,
   StockMovementDto,
+  StockSnapshotDto,
   SubscriptionDto,
   SupplierDto,
   UnitDto,
@@ -619,15 +623,67 @@ export class GatewayApiClient {
   }
 
   // Reporting
-  getDashboard(fromDate?: string, toDate?: string): Observable<DashboardSummary> {
+  private reportParams(fromDate?: string, toDate?: string, branchId?: string): HttpParams {
     let params = new HttpParams();
     if (fromDate) params = params.set('fromDate', fromDate);
     if (toDate) params = params.set('toDate', toDate);
-    return this.unwrap(this.http.get<ApiResponse<DashboardSummary>>(this.url('reporting', '/v1/reports/dashboard'), { params }));
+    if (branchId) params = params.set('branchId', branchId);
+    return params;
   }
 
-  getProfitReport(): Observable<ProfitReport> {
-    return this.unwrap(this.http.get<ApiResponse<ProfitReport>>(this.url('reporting', '/v1/reports/profit')));
+  getDashboard(fromDate?: string, toDate?: string, branchId?: string): Observable<DashboardSummary> {
+    return this.unwrap(
+      this.http.get<ApiResponse<DashboardSummary>>(this.url('reporting', '/v1/reports/dashboard'), {
+        params: this.reportParams(fromDate, toDate, branchId),
+      }),
+    );
+  }
+
+  getSalesReport(fromDate?: string, toDate?: string, branchId?: string): Observable<SalesReportRowDto[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<SalesReportRowDto[]>>(this.url('reporting', '/v1/reports/sales'), {
+        params: this.reportParams(fromDate, toDate, branchId),
+      }),
+    );
+  }
+
+  getPurchasesReport(fromDate?: string, toDate?: string, branchId?: string): Observable<PurchaseReportRowDto[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<PurchaseReportRowDto[]>>(this.url('reporting', '/v1/reports/purchases'), {
+        params: this.reportParams(fromDate, toDate, branchId),
+      }),
+    );
+  }
+
+  getStockReport(lowStockOnly = false): Observable<StockSnapshotDto[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<StockSnapshotDto[]>>(this.url('reporting', '/v1/reports/stock'), {
+        params: new HttpParams().set('lowStockOnly', lowStockOnly),
+      }),
+    );
+  }
+
+  getProfitReport(fromDate?: string, toDate?: string, branchId?: string): Observable<ProfitReport> {
+    return this.unwrap(
+      this.http.get<ApiResponse<ProfitReport>>(this.url('reporting', '/v1/reports/profit'), {
+        params: this.reportParams(fromDate, toDate, branchId),
+      }),
+    );
+  }
+
+  getDailyClosingReport(reportDate?: string): Observable<DailyClosingReportDto> {
+    let params = new HttpParams();
+    if (reportDate) params = params.set('reportDate', reportDate);
+    return this.unwrap(
+      this.http.get<ApiResponse<DailyClosingReportDto>>(this.url('reporting', '/v1/reports/daily-closing'), { params }),
+    );
+  }
+
+  exportSalesCsv(fromDate?: string, toDate?: string, branchId?: string): Observable<Blob> {
+    return this.http.get(this.url('reporting', '/v1/reports/sales/export'), {
+      params: this.reportParams(fromDate, toDate, branchId),
+      responseType: 'blob',
+    });
   }
 
   getSalesExportUrl(): string {

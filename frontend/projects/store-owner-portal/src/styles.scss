@@ -11,3 +11,12 @@ body { margin: 0; font-family: Inter, 'Noto Sans Khmer', system-ui, sans-serif; 
 .sa-btn { padding: 0.55rem 1rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-weight: 600; font-size: 0.875rem; }
 .sa-btn-primary { background: #0f766e; border-color: #0f766e; color: #ffffff; }
 .sa-btn-danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+.sa-split-analytics { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1rem; align-items: stretch; }
+.sa-split-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.sa-split-reports { display: grid; grid-template-columns: 1fr 1.3fr; gap: 1rem; }
+@media (max-width: 1024px) {
+  .sa-split-analytics, .sa-split-equal, .sa-split-reports { grid-template-columns: 1fr; }
+}
+@media print {
+  aside, header, .no-print { display: none !important; }
+}

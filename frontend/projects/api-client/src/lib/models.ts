@@ -66,6 +66,57 @@ export interface ProfitReport {
   totalPurchaseCost: number;
 }
 
+export interface SalesReportRowDto {
+  id: string;
+  reportDate: string;
+  branchId: string;
+  cashierId: string;
+  currency: string;
+  saleCount: number;
+  grossRevenue: number;
+  discountTotal: number;
+  taxTotal: number;
+  cogsTotal: number;
+  grossProfit: number;
+}
+
+export interface PurchaseReportRowDto {
+  id: string;
+  reportDate: string;
+  branchId: string;
+  receiptCount: number;
+  totalCost: number;
+}
+
+export interface StockSnapshotDto {
+  id: string;
+  locationId: string;
+  productId: string;
+  variantId?: string;
+  onHand: number;
+  available: number;
+  unitCost: number;
+  stockValue: number;
+  lowStock: boolean;
+}
+
+export interface DailyClosingPaymentDto {
+  paymentMethod: string;
+  currency: string;
+  collectedTotal: number;
+  refundedTotal: number;
+  netTotal: number;
+}
+
+export interface DailyClosingReportDto {
+  reportDate: string;
+  saleCount: number;
+  grossRevenue: number;
+  cogsTotal: number;
+  grossProfit: number;
+  paymentBreakdown: DailyClosingPaymentDto[];
+}
+
 export interface ProductDto {
   id: string;
   variantId?: string;
