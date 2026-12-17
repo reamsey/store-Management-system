@@ -24,7 +24,7 @@ interface HeldCart {
   standalone: true,
   imports: [FormsModule, TranslatePipe, MoneyPipe, ProductImageComponent, UtcDatePipe],
   template: `
-    <div style="display:flex;flex-direction:column;gap:1rem">
+    <div class="pos-terminal-shell">
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
         @if (shift(); as s) {
           <div>
