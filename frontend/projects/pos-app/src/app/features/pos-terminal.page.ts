@@ -28,7 +28,7 @@ interface HeldCart {
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
         @if (shift(); as s) {
           <div>
-            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opened: {{ s.openedAt | utcDate }} | Opening: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
+            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opened: {{ s.openedAt | utcDate }} | Deposit: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center">
             <input type="number" step="0.01" [(ngModel)]="countedCash" [placeholder]="'pos.countedCash' | t" />
@@ -37,6 +37,7 @@ interface HeldCart {
         } @else {
           <div><strong>No Open Cashier Shift ({{ sellerLabel() }})</strong></div>
           <div style="display:flex;gap:0.5rem;align-items:center">
+            <label style="font-size:0.85rem;color:#475569">Deposit (USD):</label>
             <input type="number" step="0.01" [(ngModel)]="openingCash" [placeholder]="'pos.openingCash' | t" />
             <button type="button" class="pos-btn pos-btn-primary" (click)="openShift()">{{ 'pos.openShift' | t }}</button>
           </div>
@@ -257,6 +258,56 @@ interface HeldCart {
           </div>
         </div>
       }
+
+      <footer class="pos-footer-bar no-print">
+        @if (shift(); as s) {
+          <div class="pos-footer-group">
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Open Shift</span>
+              <strong>#{{ s.id.slice(0, 8) }} · {{ sellerLabel() }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Deposit Money (Opening)</span>
+              <strong>{{ s.openingCash | money }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">All Sales ({{ openShiftActiveOrders().length }} orders)</span>
+              <strong class="pos-footer-accent">{{ openShiftTotalSales() | money }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Cash / Non-Cash Sales</span>
+              <strong>{{ openShiftCashSales() | money }} / {{ openShiftNonCashSales() | money }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Expected Drawer (Deposit + Cash)</span>
+              <strong>{{ s.expectedCash | money }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Total Shift Money (Deposit + All Sales)</span>
+              <strong class="pos-footer-accent">{{ (s.openingCash + openShiftTotalSales()) | money }}</strong>
+            </div>
+          </div>
+        } @else {
+          <div class="pos-footer-group">
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Open Shift</span>
+              <strong>No Open Shift</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Deposit Money</span>
+              <strong>{{ 0 | money }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">All Sales (Open Shift)</span>
+              <strong>{{ 0 | money }}</strong>
+            </div>
+            <div class="pos-footer-metric">
+              <span class="pos-footer-label">Total Shift Money</span>
+              <strong>{{ 0 | money }}</strong>
+            </div>
+          </div>
+        }
+      </footer>
     </div>
   `,
 })
@@ -270,6 +321,7 @@ export class PosTerminalPageComponent implements OnInit {
   @ViewChild('barcodeInput') barcodeInput?: ElementRef<HTMLInputElement>;
 
   readonly shift = signal<CashierShiftDto | null>(null);
+  readonly openShiftOrders = signal<SaleOrderDto[]>([]);
   readonly branches = signal<BranchDto[]>([]);
   readonly shiftPromptOpen = signal(false);
   readonly products = signal<ProductDto[]>([]);
@@ -325,6 +377,26 @@ export class PosTerminalPageComponent implements OnInit {
     return Math.max(0, Number((subtotal - this.orderDiscount).toFixed(2)));
   });
 
+  readonly openShiftActiveOrders = computed(() =>
+    this.openShiftOrders().filter((o) => o.status !== 'CANCELLED'),
+  );
+
+  readonly openShiftTotalSales = computed(() =>
+    this.openShiftActiveOrders().reduce((sum, o) => sum + Number(o.totalAmount), 0),
+  );
+
+  readonly openShiftCashSales = computed(() =>
+    this.openShiftActiveOrders()
+      .filter((o) => o.paymentMethod === 'CASH')
+      .reduce((sum, o) => sum + Number(o.totalAmount), 0),
+  );
+
+  readonly openShiftNonCashSales = computed(() =>
+    this.openShiftActiveOrders()
+      .filter((o) => o.paymentMethod !== 'CASH')
+      .reduce((sum, o) => sum + Number(o.totalAmount), 0),
+  );
+
   ngOnInit(): void {
     this.loadCatalog();
     this.api.listBranches().subscribe({
@@ -366,8 +438,27 @@ export class PosTerminalPageComponent implements OnInit {
     this.api.getCurrentShift(this.branchId).subscribe({
       next: (s) => {
         this.shift.set(s);
-        if (!s && promptIfClosed) {
-          this.shiftPromptOpen.set(true);
+        if (s) {
+          this.loadOpenShiftSales(s.id);
+        } else {
+          this.openShiftOrders.set([]);
+          if (promptIfClosed) {
+            this.shiftPromptOpen.set(true);
+          }
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private loadOpenShiftSales(shiftId: string, page = 0, acc: SaleOrderDto[] = []): void {
+    this.api.listSaleOrders({ shiftId, page, size: 100 }).subscribe({
+      next: (res) => {
+        const combined = [...acc, ...res.content];
+        if (page + 1 < res.totalPages) {
+          this.loadOpenShiftSales(shiftId, page + 1, combined);
+        } else if (this.shift()?.id === shiftId) {
+          this.openShiftOrders.set(combined);
         }
       },
       error: () => {},
@@ -392,6 +483,8 @@ export class PosTerminalPageComponent implements OnInit {
     this.api.openShift(this.branchId, Number(this.openingCash), 'USD').subscribe({
       next: (s) => {
         this.shift.set(s);
+        this.openShiftOrders.set([]);
+        this.loadOpenShiftSales(s.id);
         this.shiftPromptOpen.set(false);
         this.toast.showSuccess('Shift opened');
         setTimeout(() => this.barcodeInput?.nativeElement.focus(), 50);
@@ -406,6 +499,7 @@ export class PosTerminalPageComponent implements OnInit {
     this.api.closeShift(active.id, Number(this.countedCash)).subscribe({
       next: (s) => {
         this.shift.set(null);
+        this.openShiftOrders.set([]);
         this.toast.showInfo(`Shift closed. Variance: ${s.variance ?? 0}`);
       },
       error: () => this.toast.showError('Could not close shift'),
@@ -501,6 +595,7 @@ export class PosTerminalPageComponent implements OnInit {
           this.orderDiscount = 0;
           this.checkoutOpen.set(false);
           this.toast.showSuccess(`Sale ${order.saleNumber} submitted (${order.status})`);
+          this.openShiftOrders.update((orders) => [order, ...orders.filter((o) => o.id !== order.id)]);
           if (order.status === 'PENDING_PAYMENT') {
             this.pollOrderCompletion(order.id, 6);
           } else {
@@ -533,7 +628,15 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   private refreshShift(): void {
-    this.api.getCurrentShift(this.branchId).subscribe({ next: (s) => this.shift.set(s), error: () => {} });
+    this.api.getCurrentShift(this.branchId).subscribe({
+      next: (s) => {
+        this.shift.set(s);
+        if (s) {
+          this.loadOpenShiftSales(s.id);
+        }
+      },
+      error: () => {},
+    });
   }
 
   printReceipt(): void {

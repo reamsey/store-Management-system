@@ -8,6 +8,12 @@ body { margin: 0; font-family: Inter, 'Noto Sans Khmer', system-ui, sans-serif; 
 .pos-tile-media { width: 100%; display: flex; justify-content: center; padding: 0.25rem 0; }
 .pos-pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0; font-size: 0.85rem; color: #475569; }
 .pos-empty { padding: 1.5rem; text-align: center; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 0.65rem; margin-top: 0.75rem; }
+.pos-footer-bar { position: sticky; bottom: 0; z-index: 50; background: #0f172a; color: #f8fafc; border-radius: 0.875rem; padding: 0.85rem 1.15rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2); }
+.pos-footer-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.75rem 1.25rem; align-items: center; }
+.pos-footer-metric { display: flex; flex-direction: column; gap: 0.15rem; }
+.pos-footer-label { font-size: 0.75rem; color: #94a3b8; }
+.pos-footer-metric strong { font-size: 1rem; color: #ffffff; }
+.pos-footer-metric strong.pos-footer-accent { color: #34d399; font-size: 1.08rem; }
 .pos-btn { padding: 0.55rem 0.9rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-weight: 600; }
 .pos-btn-primary { background: #0f766e; border-color: #0f766e; color: #ffffff; }
 .pos-btn-warn { background: #b45309; border-color: #b45309; color: #ffffff; }
