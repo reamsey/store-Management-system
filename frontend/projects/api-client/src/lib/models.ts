@@ -218,6 +218,8 @@ export interface CashierShiftDto {
   cashierUserId: string;
   status: 'OPEN' | 'CLOSED';
   openingCash: number;
+  openingCashUsd?: number;
+  openingCashKhr?: number;
   expectedCash: number;
   countedCash?: number;
   variance?: number;

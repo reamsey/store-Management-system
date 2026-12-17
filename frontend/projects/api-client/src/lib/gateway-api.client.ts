@@ -505,11 +505,24 @@ export class GatewayApiClient {
     );
   }
 
-  openShift(branchId: string, openingCash: number, currency: 'USD' | 'KHR'): Observable<CashierShiftDto> {
+  openShift(
+    branchId: string,
+    openingCashUsd: number,
+    currency: 'USD' | 'KHR',
+    openingCashKhr = 0,
+    exchangeRate = 4050,
+  ): Observable<CashierShiftDto> {
+    const usd = Number(openingCashUsd || 0);
+    const khr = Number(openingCashKhr || 0);
+    const rate = Number(exchangeRate || 4050);
+    const openingCash = Number((usd + khr / rate).toFixed(2));
     return this.unwrap(
       this.http.post<ApiResponse<CashierShiftDto>>(this.url('sales', '/v1/sales/shifts/open'), {
         branchId,
         openingCash,
+        openingCashUsd: usd,
+        openingCashKhr: khr,
+        exchangeRate: rate,
         currency,
       }),
     );

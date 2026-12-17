@@ -21,8 +21,15 @@ public final class SalesDtos {
 
     public record OpenShiftRequest(
             @NotNull UUID branchId,
-            @NotNull @DecimalMin("0.00") BigDecimal openingCash,
-            @Size(min = 3, max = 3) String currency) {
+            @DecimalMin("0.00") BigDecimal openingCash,
+            @Size(min = 3, max = 3) String currency,
+            @DecimalMin("0.00") BigDecimal openingCashUsd,
+            @DecimalMin("0.00") BigDecimal openingCashKhr,
+            @DecimalMin("1.00") BigDecimal exchangeRate) {
+
+        public OpenShiftRequest(UUID branchId, BigDecimal openingCash, String currency) {
+            this(branchId, openingCash, currency, null, null, null);
+        }
     }
 
     public record CloseShiftRequest(
@@ -37,6 +44,8 @@ public final class SalesDtos {
             ShiftStatus status,
             String currency,
             BigDecimal openingCash,
+            BigDecimal openingCashUsd,
+            BigDecimal openingCashKhr,
             BigDecimal expectedCash,
             BigDecimal countedCash,
             BigDecimal varianceAmount,

@@ -2,8 +2,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CashierShiftDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { AuthService } from 'auth';
-import { TranslatePipe } from 'i18n';
 import { MoneyPipe, ToastService, formatDateTime } from 'ui';
+import { I18nService, TranslatePipe } from 'i18n';
 
 interface ProductSalesSummary {
   productId: string;
@@ -225,7 +225,7 @@ interface ProductSalesSummary {
                     <td style="padding:0.6rem">{{ s.status }}</td>
                     <td style="padding:0.6rem">{{ formatDate(s.openedAt) }}</td>
                     <td style="padding:0.6rem">{{ s.closedAt ? formatDate(s.closedAt) : '-' }}</td>
-                    <td style="padding:0.6rem">{{ s.openingCash | money }}</td>
+                    <td style="padding:0.6rem">{{ formatShiftDeposit(s) }}</td>
                     <td style="padding:0.6rem">{{ s.expectedCash | money }}</td>
                     <td style="padding:0.6rem">{{ s.countedCash !== undefined && s.countedCash !== null ? (s.countedCash | money) : '-' }}</td>
                     <td style="padding:0.6rem">{{ shiftVariance(s) !== null ? (shiftVariance(s)! | money) : '-' }}</td>
@@ -284,6 +284,7 @@ export class PosReportsPageComponent implements OnInit {
   private readonly api = inject(GatewayApiClient);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  readonly i18n = inject(I18nService);
 
   readonly orders = signal<SaleOrderDto[]>([]);
   readonly shifts = signal<CashierShiftDto[]>([]);
@@ -471,6 +472,12 @@ export class PosReportsPageComponent implements OnInit {
 
   shiftVariance(s: CashierShiftDto): number | null {
     return s.varianceAmount ?? s.variance ?? null;
+  }
+
+  formatShiftDeposit(s: CashierShiftDto): string {
+    const usd = s.openingCashUsd ?? s.openingCash;
+    const khr = s.openingCashKhr ?? 0;
+    return `${this.i18n.formatMoney(usd, 'USD')} + ${this.i18n.formatMoney(khr, 'KHR')}`;
   }
 
   formatDate(iso?: string): string {

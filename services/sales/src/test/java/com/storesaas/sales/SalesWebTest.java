@@ -83,15 +83,24 @@ class SalesWebTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("SALES_SHIFT_REQUIRED"));
 
-        // Open shift
+        // Open shift with dual USD + KHR deposit
         mockMvc.perform(post("/v1/sales/shifts/open")
                         .with(cashierBiz1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                { "branchId":"%s", "openingCash":50.00, "currency":"USD" }
+                                {
+                                  "branchId":"%s",
+                                  "openingCashUsd":50.00,
+                                  "openingCashKhr":202500,
+                                  "exchangeRate":4050,
+                                  "currency":"USD"
+                                }
                                 """.formatted(branchId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status").value("OPEN"));
+                .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andExpect(jsonPath("$.data.openingCash").value(100.0))
+                .andExpect(jsonPath("$.data.openingCashUsd").value(50.0))
+                .andExpect(jsonPath("$.data.openingCashKhr").value(202500.0));
 
         // Current seller sees their own open shift; another seller in the same business sees null
         mockMvc.perform(get("/v1/sales/shifts/current").param("branchId", branchId.toString()).with(cashierBiz1))

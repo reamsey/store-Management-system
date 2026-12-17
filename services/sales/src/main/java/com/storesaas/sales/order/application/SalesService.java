@@ -85,14 +85,45 @@ public class SalesService {
                     throw new BusinessException(SalesErrorCode.SHIFT_ALREADY_OPEN);
                 });
 
+        BigDecimal rate = request.exchangeRate() != null && request.exchangeRate().compareTo(BigDecimal.ZERO) > 0
+                ? request.exchangeRate()
+                : new BigDecimal("4050");
+        BigDecimal usdDeposit = request.openingCashUsd();
+        BigDecimal khrDeposit = request.openingCashKhr();
+        BigDecimal totalOpeningUsd;
+
+        if (usdDeposit != null || khrDeposit != null) {
+            usdDeposit = usdDeposit != null ? usdDeposit : BigDecimal.ZERO;
+            khrDeposit = khrDeposit != null ? khrDeposit : BigDecimal.ZERO;
+            BigDecimal khrAsUsd = khrDeposit.divide(rate, 2, RoundingMode.HALF_UP);
+            totalOpeningUsd = usdDeposit.add(khrAsUsd).setScale(2, RoundingMode.HALF_UP);
+        } else if (request.openingCash() != null) {
+            String reqCurrency = normalizeCurrency(request.currency());
+            if ("KHR".equals(reqCurrency)) {
+                usdDeposit = BigDecimal.ZERO;
+                khrDeposit = request.openingCash();
+                totalOpeningUsd = request.openingCash().divide(rate, 2, RoundingMode.HALF_UP);
+            } else {
+                usdDeposit = request.openingCash();
+                khrDeposit = BigDecimal.ZERO;
+                totalOpeningUsd = request.openingCash();
+            }
+        } else {
+            usdDeposit = BigDecimal.ZERO;
+            khrDeposit = BigDecimal.ZERO;
+            totalOpeningUsd = BigDecimal.ZERO;
+        }
+
         CashierShift shift = new CashierShift();
         shift.setBusinessId(TenantContext.requireBusinessId());
         shift.setBranchId(request.branchId());
         shift.setCashierUserId(cashierUserId);
         shift.setStatus(ShiftStatus.OPEN);
         shift.setCurrency(normalizeCurrency(request.currency()));
-        shift.setOpeningCash(request.openingCash());
-        shift.setExpectedCash(request.openingCash());
+        shift.setOpeningCash(totalOpeningUsd);
+        shift.setOpeningCashUsd(usdDeposit.setScale(2, RoundingMode.HALF_UP));
+        shift.setOpeningCashKhr(khrDeposit.setScale(2, RoundingMode.HALF_UP));
+        shift.setExpectedCash(totalOpeningUsd);
         shift.setOpenedAt(Instant.now());
         return mapper.toShiftDto(shiftRepository.save(shift));
     }

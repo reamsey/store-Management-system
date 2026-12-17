@@ -33,6 +33,12 @@ public class CashierShift extends TenantBaseEntity {
     @Column(name = "opening_cash", nullable = false, precision = 19, scale = 2)
     private BigDecimal openingCash;
 
+    @Column(name = "opening_cash_usd", nullable = false, precision = 19, scale = 2)
+    private BigDecimal openingCashUsd = BigDecimal.ZERO;
+
+    @Column(name = "opening_cash_khr", nullable = false, precision = 19, scale = 2)
+    private BigDecimal openingCashKhr = BigDecimal.ZERO;
+
     @Column(name = "expected_cash", nullable = false, precision = 19, scale = 2)
     private BigDecimal expectedCash;
 
@@ -102,6 +108,22 @@ public class CashierShift extends TenantBaseEntity {
 
     public void setOpeningCash(BigDecimal openingCash) {
         this.openingCash = openingCash;
+    }
+
+    public BigDecimal getOpeningCashUsd() {
+        return openingCashUsd;
+    }
+
+    public void setOpeningCashUsd(BigDecimal openingCashUsd) {
+        this.openingCashUsd = openingCashUsd;
+    }
+
+    public BigDecimal getOpeningCashKhr() {
+        return openingCashKhr;
+    }
+
+    public void setOpeningCashKhr(BigDecimal openingCashKhr) {
+        this.openingCashKhr = openingCashKhr;
     }
 
     public BigDecimal getExpectedCash() {

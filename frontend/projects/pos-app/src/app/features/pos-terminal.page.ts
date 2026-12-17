@@ -28,7 +28,7 @@ interface HeldCart {
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
         @if (shift(); as s) {
           <div>
-            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opened: {{ s.openedAt | utcDate }} | Deposit: {{ s.openingCash | money }} | Expected: {{ s.expectedCash | money }}
+            <strong>Shift OPEN ({{ sellerLabel() }})</strong> | Opened: {{ s.openedAt | utcDate }} | Deposit: {{ formatShiftDeposit(s) }} | Expected: {{ i18n.formatMoney(s.expectedCash, 'USD') }} ({{ i18n.formatMoney(i18n.convertAmount(s.expectedCash, 'USD', 'KHR'), 'KHR') }})
           </div>
           <div style="display:flex;gap:0.5rem;align-items:center">
             <input type="number" step="0.01" [(ngModel)]="countedCash" [placeholder]="'pos.countedCash' | t" />
@@ -36,9 +36,11 @@ interface HeldCart {
           </div>
         } @else {
           <div><strong>No Open Cashier Shift ({{ sellerLabel() }})</strong></div>
-          <div style="display:flex;gap:0.5rem;align-items:center">
-            <label style="font-size:0.85rem;color:#475569">Deposit (USD):</label>
-            <input type="number" step="0.01" [(ngModel)]="openingCash" [placeholder]="'pos.openingCash' | t" />
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+            <label style="font-size:0.85rem;color:#475569">USD ($):</label>
+            <input type="number" min="0" step="0.01" [(ngModel)]="openingCashUsd" style="width:95px" placeholder="50" />
+            <label style="font-size:0.85rem;color:#475569">KHR (៛):</label>
+            <input type="number" min="0" step="100" [(ngModel)]="openingCashKhr" style="width:115px" placeholder="0" />
             <button type="button" class="pos-btn pos-btn-primary" (click)="openShift()">{{ 'pos.openShift' | t }}</button>
           </div>
         }
@@ -186,10 +188,20 @@ interface HeldCart {
                 </select>
               </div>
             }
-            <div style="margin-bottom:0.85rem">
-              <label style="display:block;margin-bottom:0.25rem">{{ 'pos.openingCash' | t }} (USD)</label>
-              <input name="promptOpeningCash" type="number" step="0.01" [(ngModel)]="openingCash" required style="width:100%;padding:0.45rem" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.75rem">
+              <div>
+                <label style="display:block;margin-bottom:0.25rem">Deposit — US Dollar ($)</label>
+                <input name="promptOpeningCashUsd" type="number" min="0" step="0.01" [(ngModel)]="openingCashUsd" required style="width:100%;padding:0.45rem" />
+              </div>
+              <div>
+                <label style="display:block;margin-bottom:0.25rem">Deposit — Khmer Riel (៛)</label>
+                <input name="promptOpeningCashKhr" type="number" min="0" step="100" [(ngModel)]="openingCashKhr" required style="width:100%;padding:0.45rem" />
+              </div>
             </div>
+            <p style="margin:0 0 0.85rem 0;font-size:0.85rem;color:#475569">
+              Total Deposit: <strong>{{ i18n.formatMoney(combinedOpeningUsd(), 'USD') }}</strong> /
+              <strong>{{ i18n.formatMoney(i18n.convertAmount(combinedOpeningUsd(), 'USD', 'KHR'), 'KHR') }}</strong>
+            </p>
             <div style="display:flex;justify-content:flex-end;gap:0.5rem">
               <button type="button" class="pos-btn" (click)="shiftPromptOpen.set(false)">Later</button>
               <button type="submit" class="pos-btn pos-btn-primary">Open Shift & Start Selling</button>
@@ -267,24 +279,30 @@ interface HeldCart {
               <strong>#{{ s.id.slice(0, 8) }} · {{ sellerLabel() }}</strong>
             </div>
             <div class="pos-footer-metric">
-              <span class="pos-footer-label">Deposit Money (Opening)</span>
-              <strong>{{ s.openingCash | money }}</strong>
+              <span class="pos-footer-label">Deposit Money (USD + KHR)</span>
+              <strong>{{ formatShiftDeposit(s) }}</strong>
+              <small style="color:#94a3b8;font-size:0.75rem">
+                Equiv: {{ i18n.formatMoney(s.openingCash, 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(s.openingCash, 'USD', 'KHR'), 'KHR') }}
+              </small>
             </div>
             <div class="pos-footer-metric">
               <span class="pos-footer-label">All Sales ({{ openShiftActiveOrders().length }} orders)</span>
-              <strong class="pos-footer-accent">{{ openShiftTotalSales() | money }}</strong>
-            </div>
-            <div class="pos-footer-metric">
-              <span class="pos-footer-label">Cash / Non-Cash Sales</span>
-              <strong>{{ openShiftCashSales() | money }} / {{ openShiftNonCashSales() | money }}</strong>
+              <strong class="pos-footer-accent">
+                {{ i18n.formatMoney(openShiftTotalSales(), 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(openShiftTotalSales(), 'USD', 'KHR'), 'KHR') }}
+              </strong>
+              <small style="color:#94a3b8;font-size:0.75rem">
+                Cash: {{ openShiftCashSales() | money }} · Non-Cash: {{ openShiftNonCashSales() | money }}
+              </small>
             </div>
             <div class="pos-footer-metric">
               <span class="pos-footer-label">Expected Drawer (Deposit + Cash)</span>
-              <strong>{{ s.expectedCash | money }}</strong>
+              <strong>{{ i18n.formatMoney(s.expectedCash, 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(s.expectedCash, 'USD', 'KHR'), 'KHR') }}</strong>
             </div>
             <div class="pos-footer-metric">
               <span class="pos-footer-label">Total Shift Money (Deposit + All Sales)</span>
-              <strong class="pos-footer-accent">{{ (s.openingCash + openShiftTotalSales()) | money }}</strong>
+              <strong class="pos-footer-accent">
+                {{ i18n.formatMoney(s.openingCash + openShiftTotalSales(), 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(s.openingCash + openShiftTotalSales(), 'USD', 'KHR'), 'KHR') }}
+              </strong>
             </div>
           </div>
         } @else {
@@ -294,16 +312,16 @@ interface HeldCart {
               <strong>No Open Shift</strong>
             </div>
             <div class="pos-footer-metric">
-              <span class="pos-footer-label">Deposit Money</span>
-              <strong>{{ 0 | money }}</strong>
+              <span class="pos-footer-label">Deposit Money (USD + KHR)</span>
+              <strong>{{ i18n.formatMoney(openingCashUsd, 'USD') }} + {{ i18n.formatMoney(openingCashKhr, 'KHR') }}</strong>
             </div>
             <div class="pos-footer-metric">
               <span class="pos-footer-label">All Sales (Open Shift)</span>
-              <strong>{{ 0 | money }}</strong>
+              <strong>{{ i18n.formatMoney(0, 'USD') }} / {{ i18n.formatMoney(0, 'KHR') }}</strong>
             </div>
             <div class="pos-footer-metric">
               <span class="pos-footer-label">Total Shift Money</span>
-              <strong>{{ 0 | money }}</strong>
+              <strong>{{ i18n.formatMoney(combinedOpeningUsd(), 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(combinedOpeningUsd(), 'USD', 'KHR'), 'KHR') }}</strong>
             </div>
           </div>
         }
@@ -338,7 +356,8 @@ export class PosTerminalPageComponent implements OnInit {
   readonly sellerLabel = computed(() => this.auth.user()?.fullName || this.auth.user()?.username || 'Seller');
 
   barcodeQuery = '';
-  openingCash = 50;
+  openingCashUsd = 50;
+  openingCashKhr = 0;
   countedCash = 50;
   orderDiscount = 0;
   paymentMethod: 'CASH' | 'KHQR' | 'BANK_TRANSFER' = 'CASH';
@@ -479,18 +498,38 @@ export class PosTerminalPageComponent implements OnInit {
     }
   }
 
+  combinedOpeningUsd(): number {
+    const rate = this.i18n.exchangeRateKhr() || 4050;
+    return Number((Number(this.openingCashUsd || 0) + Number(this.openingCashKhr || 0) / rate).toFixed(2));
+  }
+
+  formatShiftDeposit(shift: CashierShiftDto): string {
+    const usd = shift.openingCashUsd ?? shift.openingCash;
+    const khr = shift.openingCashKhr ?? 0;
+    return `${this.i18n.formatMoney(usd, 'USD')} + ${this.i18n.formatMoney(khr, 'KHR')}`;
+  }
+
   openShift(): void {
-    this.api.openShift(this.branchId, Number(this.openingCash), 'USD').subscribe({
-      next: (s) => {
-        this.shift.set(s);
-        this.openShiftOrders.set([]);
-        this.loadOpenShiftSales(s.id);
-        this.shiftPromptOpen.set(false);
-        this.toast.showSuccess('Shift opened');
-        setTimeout(() => this.barcodeInput?.nativeElement.focus(), 50);
-      },
-      error: () => this.toast.showError('Could not open shift'),
-    });
+    const rate = this.i18n.exchangeRateKhr() || 4050;
+    this.api
+      .openShift(
+        this.branchId,
+        Number(this.openingCashUsd || 0),
+        'USD',
+        Number(this.openingCashKhr || 0),
+        rate,
+      )
+      .subscribe({
+        next: (s) => {
+          this.shift.set(s);
+          this.openShiftOrders.set([]);
+          this.loadOpenShiftSales(s.id);
+          this.shiftPromptOpen.set(false);
+          this.toast.showSuccess('Shift opened');
+          setTimeout(() => this.barcodeInput?.nativeElement.focus(), 50);
+        },
+        error: () => this.toast.showError('Could not open shift'),
+      });
   }
 
   closeShift(): void {
