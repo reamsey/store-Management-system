@@ -179,6 +179,7 @@ export class GatewayApiClient {
         this.http.put<ApiResponse<RawBackendProduct>>(this.url('product-service', `/v1/products/${input.id}`), {
           name: input.name,
           categoryId: input.categoryId,
+          primaryImageMediaId: input.primaryImageMediaId,
           active: true,
         }),
       ),
@@ -253,6 +254,7 @@ export class GatewayApiClient {
       this.http.post<ApiResponse<RawBackendProduct>>(this.url('product-service', '/v1/products'), {
         name: input.name,
         categoryId: input.categoryId,
+        primaryImageMediaId: input.primaryImageMediaId,
         active: true,
       }),
     ).pipe(
@@ -299,6 +301,7 @@ export class GatewayApiClient {
                   sellingPrice: input.sellingPrice,
                   currency,
                   active: true,
+                  imageMediaId: product.primaryImageMediaId ?? input.primaryImageMediaId,
                 }),
               ),
             );
@@ -367,7 +370,7 @@ export class GatewayApiClient {
       sellingPrice: Number(primaryPrice?.sellingPrice ?? raw.sellingPrice ?? 0),
       currency: primaryPrice?.currency ?? raw.currency ?? 'USD',
       active: raw.active,
-      imageMediaId: raw.primaryImageMediaId,
+      imageMediaId: raw.primaryImageMediaId ?? primaryVariant?.imageMediaId,
     };
   }
 
@@ -384,13 +387,26 @@ export class GatewayApiClient {
   }
 
   // Media
-  uploadMedia(ownerType: string, ownerId: string, file: File): Observable<{ id: string; downloadUrl?: string }> {
+  uploadMedia(
+    ownerType: string,
+    ownerId: string | undefined,
+    file: File,
+    bucketAlias?: string,
+  ): Observable<{ id: string; downloadUrl?: string; thumbnailDownloadUrl?: string }> {
     const formData = new FormData();
     formData.append('ownerType', ownerType);
-    formData.append('ownerId', ownerId);
+    if (ownerId) {
+      formData.append('ownerId', ownerId);
+    }
+    if (bucketAlias) {
+      formData.append('bucketAlias', bucketAlias);
+    }
     formData.append('file', file);
     return this.unwrap(
-      this.http.post<ApiResponse<{ id: string; downloadUrl?: string }>>(this.url('media', '/v1/media/upload'), formData),
+      this.http.post<ApiResponse<{ id: string; downloadUrl?: string; thumbnailDownloadUrl?: string }>>(
+        this.url('media', '/v1/media/upload'),
+        formData,
+      ),
     );
   }
 

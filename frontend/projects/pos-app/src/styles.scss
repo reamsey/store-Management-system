@@ -2,9 +2,12 @@
 body { margin: 0; font-family: Inter, 'Noto Sans Khmer', system-ui, sans-serif; }
 .pos-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; align-items: start; }
 .pos-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; padding: 1rem; }
-.pos-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
-.pos-tile { border: 1px solid #cbd5e1; border-radius: 0.75rem; padding: 0.85rem; text-align: left; background: #f8fafc; cursor: pointer; display: flex; flex-direction: column; gap: 0.25rem; }
+.pos-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.pos-tile { border: 1px solid #cbd5e1; border-radius: 0.75rem; padding: 0.75rem; text-align: left; background: #f8fafc; cursor: pointer; display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
 .pos-tile:hover { border-color: #0f766e; background: #f0fdfa; }
+.pos-tile-media { width: 100%; display: flex; justify-content: center; padding: 0.25rem 0; }
+.pos-pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0; font-size: 0.85rem; color: #475569; }
+.pos-empty { padding: 1.5rem; text-align: center; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 0.65rem; margin-top: 0.75rem; }
 .pos-btn { padding: 0.55rem 0.9rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-weight: 600; }
 .pos-btn-primary { background: #0f766e; border-color: #0f766e; color: #ffffff; }
 .pos-btn-warn { background: #b45309; border-color: #b45309; color: #ffffff; }

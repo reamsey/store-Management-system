@@ -23,6 +23,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -107,10 +109,19 @@ class MediaWebTest {
                 objectMapper.readTree(uploadRes.getResponse().getContentAsString())
                         .get("data").get("id").asString());
 
-        // Cashier can read download URL in same tenant
+        // Cashier can read download URL and image content in same tenant
         mockMvc.perform(get("/v1/media/{id}/download-url", assetId).with(cashierBiz1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.downloadUrl").isNotEmpty());
+
+        mockMvc.perform(get("/v1/media/{id}/content", assetId).with(cashierBiz1))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/png"))
+                .andExpect(content().bytes(out.toByteArray()));
+
+        mockMvc.perform(get("/v1/media/{id}/content?thumbnail=true", assetId).with(cashierBiz1))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/png"));
 
         // Pre-signed upload URL endpoint works
         mockMvc.perform(post("/v1/media/presign-upload")

@@ -101,6 +101,7 @@ export interface RawBackendProduct {
     id: string;
     sku: string;
     name: string;
+    imageMediaId?: string;
     barcodes?: Array<{ id?: string; code: string; primaryBarcode?: boolean }>;
     prices?: Array<{ id?: string; sellingPrice: number; costPrice: number; currency: 'USD' | 'KHR'; active?: boolean }>;
   }>;
@@ -114,6 +115,7 @@ export interface CreateCatalogProductInput {
   costPrice: number;
   sellingPrice: number;
   currency?: 'USD' | 'KHR';
+  primaryImageMediaId?: string;
 }
 
 export interface UpdateCatalogProductInput {
@@ -128,6 +130,7 @@ export interface UpdateCatalogProductInput {
   costPrice: number;
   sellingPrice: number;
   currency?: 'USD' | 'KHR';
+  primaryImageMediaId?: string;
 }
 
 export interface CategoryDto {

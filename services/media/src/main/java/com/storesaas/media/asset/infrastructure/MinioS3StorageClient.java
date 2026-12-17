@@ -14,6 +14,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
@@ -47,6 +50,7 @@ public class MinioS3StorageClient implements MediaStorageClient {
     @Override
     public void putObject(String bucket, String objectKey, byte[] content, String contentType) {
         if (!properties.isEnabled()) {
+            writeLocalObject(bucket, objectKey, content);
             return;
         }
         ensureBucketExists(bucket);
@@ -59,8 +63,31 @@ public class MinioS3StorageClient implements MediaStorageClient {
     }
 
     @Override
+    public byte[] getObject(String bucket, String objectKey) {
+        if (!properties.isEnabled()) {
+            return readLocalObject(bucket, objectKey);
+        }
+        String signedUrl = createPresignedUrl("GET", bucket, objectKey, Duration.ofMinutes(5));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(signedUrl)).GET().build();
+        try {
+            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() >= 400) {
+                throw new BusinessException(MediaErrorCode.MEDIA_NOT_FOUND,
+                        "S3 GET failed for " + bucket + "/" + objectKey + " status=" + response.statusCode());
+            }
+            return response.body();
+        } catch (IOException | InterruptedException ex) {
+            if (ex instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            throw new BusinessException(MediaErrorCode.STORAGE_ERROR, "S3 I/O error: " + ex.getMessage());
+        }
+    }
+
+    @Override
     public void deleteObject(String bucket, String objectKey) {
         if (!properties.isEnabled()) {
+            deleteLocalObject(bucket, objectKey);
             return;
         }
         String signedUrl = createPresignedUrl("DELETE", bucket, objectKey, Duration.ofMinutes(5));
@@ -68,6 +95,46 @@ public class MinioS3StorageClient implements MediaStorageClient {
                 .DELETE()
                 .build();
         executeAndCheck(request, "DELETE", bucket, objectKey);
+    }
+
+    private Path resolveLocalPath(String bucket, String objectKey) {
+        Path root = Paths.get(properties.getLocalDir()).toAbsolutePath().normalize();
+        String safeBucket = bucket.replaceAll("[^A-Za-z0-9._-]", "_");
+        Path resolved = root.resolve(safeBucket).resolve(objectKey).normalize();
+        if (!resolved.startsWith(root)) {
+            throw new BusinessException(MediaErrorCode.STORAGE_ERROR, "Invalid object path");
+        }
+        return resolved;
+    }
+
+    private void writeLocalObject(String bucket, String objectKey, byte[] content) {
+        try {
+            Path target = resolveLocalPath(bucket, objectKey);
+            Files.createDirectories(target.getParent());
+            Files.write(target, content);
+        } catch (IOException ex) {
+            throw new BusinessException(MediaErrorCode.STORAGE_ERROR, "Failed writing local media file: " + ex.getMessage());
+        }
+    }
+
+    private byte[] readLocalObject(String bucket, String objectKey) {
+        try {
+            Path target = resolveLocalPath(bucket, objectKey);
+            if (!Files.exists(target)) {
+                throw new BusinessException(MediaErrorCode.MEDIA_NOT_FOUND);
+            }
+            return Files.readAllBytes(target);
+        } catch (IOException ex) {
+            throw new BusinessException(MediaErrorCode.STORAGE_ERROR, "Failed reading local media file: " + ex.getMessage());
+        }
+    }
+
+    private void deleteLocalObject(String bucket, String objectKey) {
+        try {
+            Files.deleteIfExists(resolveLocalPath(bucket, objectKey));
+        } catch (IOException ex) {
+            throw new BusinessException(MediaErrorCode.STORAGE_ERROR, "Failed deleting local media file: " + ex.getMessage());
+        }
     }
 
     @Override

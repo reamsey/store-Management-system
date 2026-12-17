@@ -12,8 +12,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Validated
 @RestController
@@ -81,6 +85,19 @@ public class MediaController {
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<DownloadUrlsDto> downloadUrl(@PathVariable UUID id) {
         return ApiResponse.ok(mediaService.getDownloadUrls(id));
+    }
+
+    @GetMapping("/{id}/content")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> content(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean thumbnail) {
+        MediaService.MediaContent content = mediaService.getContent(id, thumbnail);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(content.contentType()))
+                .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePrivate())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + content.filename() + "\"")
+                .body(content.content());
     }
 
     @DeleteMapping("/{id}")

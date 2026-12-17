@@ -1,13 +1,13 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CategoryDto, GatewayApiClient, ProductDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
-import { ToastService } from 'ui';
+import { ProductImageComponent, ToastService } from 'ui';
 
 @Component({
   selector: 'app-products-page',
   standalone: true,
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, ProductImageComponent],
   template: `
     <div class="sa-page">
       <div class="sa-toolbar">
@@ -54,8 +54,23 @@ import { ToastService } from 'ui';
           <label>Selling Price</label>
           <input name="sellingPrice" type="number" step="0.01" [(ngModel)]="sellingPrice" required />
         </div>
+        <div class="sa-field">
+          <label>Product Picture *</label>
+          <div style="display:flex;align-items:center;gap:0.5rem">
+            <sa-product-image
+              [mediaId]="editingProduct()?.imageMediaId"
+              [previewUrl]="picturePreviewUrl()"
+              [name]="name || editingProduct()?.name || 'New'"
+              [size]="42" />
+            <input
+              #pictureInput
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              (change)="onPictureSelected($event)" />
+          </div>
+        </div>
         <div style="display:flex;gap:0.5rem;align-items:end">
-          <button type="submit" class="sa-btn sa-btn-primary">
+          <button type="submit" class="sa-btn sa-btn-primary" [disabled]="saving()">
             {{ editingProduct() ? ('common.save' | t) : ('common.create' | t) }}
           </button>
           @if (editingProduct()) {
@@ -69,6 +84,7 @@ import { ToastService } from 'ui';
           <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
             <thead>
               <tr style="background:#f8fafc;color:#475569;text-align:left">
+                <th style="padding:0.7rem">Picture</th>
                 <th style="padding:0.7rem">SKU</th>
                 <th style="padding:0.7rem">{{ 'nav.products' | t }}</th>
                 <th style="padding:0.7rem">Category</th>
@@ -82,15 +98,18 @@ import { ToastService } from 'ui';
             <tbody>
               @if (loading()) {
                 <tr>
-                  <td colspan="8" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
+                  <td colspan="9" style="padding:1.25rem;text-align:center;color:#64748b">{{ 'common.loading' | t }}</td>
                 </tr>
               } @else if (rows().length === 0) {
                 <tr>
-                  <td colspan="8" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
+                  <td colspan="9" style="padding:1.25rem;text-align:center;color:#64748b">No records found.</td>
                 </tr>
               } @else {
                 @for (p of rows(); track p.id) {
                   <tr style="border-top:1px solid #f1f5f9">
+                    <td style="padding:0.7rem">
+                      <sa-product-image [mediaId]="p.imageMediaId" [name]="p.name" [size]="44" />
+                    </td>
                     <td style="padding:0.7rem">{{ p.sku }}</td>
                     <td style="padding:0.7rem">{{ p.name }}</td>
                     <td style="padding:0.7rem">{{ getCategoryName(p.categoryId) }}</td>
@@ -179,13 +198,18 @@ export class ProductsPageComponent implements OnInit {
   private readonly api = inject(GatewayApiClient);
   private readonly toast = inject(ToastService);
 
+  @ViewChild('pictureInput') pictureInput?: ElementRef<HTMLInputElement>;
+
   readonly rows = signal<ProductDto[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
   readonly loading = signal(false);
+  readonly saving = signal(false);
   readonly page = signal(0);
   readonly totalPages = signal(1);
   readonly editingProduct = signal<ProductDto | null>(null);
   readonly editingCategory = signal<CategoryDto | null>(null);
+  readonly selectedPictureFile = signal<File | null>(null);
+  readonly picturePreviewUrl = signal<string | null>(null);
 
   searchQuery = '';
   filterCategoryId = '';
@@ -241,6 +265,21 @@ export class ProductsPageComponent implements OnInit {
     return this.categories().find((c) => c.id === catId)?.name ?? '-';
   }
 
+  onPictureSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.selectedPictureFile.set(file);
+    const prev = this.picturePreviewUrl();
+    if (prev && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(prev);
+    }
+    if (file && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      this.picturePreviewUrl.set(URL.createObjectURL(file));
+    } else {
+      this.picturePreviewUrl.set(null);
+    }
+  }
+
   startEdit(product: ProductDto): void {
     this.editingProduct.set(product);
     this.categoryId = product.categoryId ?? this.categories()[0]?.id ?? '';
@@ -249,6 +288,11 @@ export class ProductsPageComponent implements OnInit {
     this.barcode = product.barcode ?? '';
     this.costPrice = product.costPrice;
     this.sellingPrice = product.sellingPrice;
+    this.selectedPictureFile.set(null);
+    this.picturePreviewUrl.set(null);
+    if (this.pictureInput) {
+      this.pictureInput.nativeElement.value = '';
+    }
   }
 
   resetForm(): void {
@@ -258,61 +302,112 @@ export class ProductsPageComponent implements OnInit {
     this.barcode = '';
     this.costPrice = 2;
     this.sellingPrice = 4.5;
+    this.selectedPictureFile.set(null);
+    const prev = this.picturePreviewUrl();
+    if (prev && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(prev);
+    }
+    this.picturePreviewUrl.set(null);
+    if (this.pictureInput) {
+      this.pictureInput.nativeElement.value = '';
+    }
   }
 
   save(): void {
     if (!this.sku.trim() || !this.name.trim()) return;
     const editing = this.editingProduct();
+    const pictureFile = this.selectedPictureFile();
+
+    if (!editing && !pictureFile) {
+      this.toast.showError('Product picture is required');
+      return;
+    }
+    if (editing && !editing.imageMediaId && !pictureFile) {
+      this.toast.showError('Product picture is required');
+      return;
+    }
+
+    const withMediaId = (apply: (mediaId?: string) => void): void => {
+      if (!pictureFile) {
+        apply(editing?.imageMediaId);
+        return;
+      }
+      this.saving.set(true);
+      this.api.uploadMedia('PRODUCT', editing?.id, pictureFile, 'product-images').subscribe({
+        next: (asset) => apply(asset.id),
+        error: (err) => {
+          this.saving.set(false);
+          this.toast.showError(this.extractError(err, 'Failed to upload product picture'));
+        },
+      });
+    };
+
     if (editing) {
       const catId = this.categoryId || editing.categoryId || this.categories()[0]?.id;
       if (!catId) {
         this.toast.showError('Select a category first');
         return;
       }
-      this.api
-        .updateCatalogProduct({
-          id: editing.id,
-          name: this.name.trim(),
-          categoryId: catId,
-          variantId: editing.variantId,
-          sku: this.sku.trim(),
-          barcodeId: editing.barcodeId,
-          barcode: this.barcode.trim() || undefined,
-          priceId: editing.priceId,
-          costPrice: Number(this.costPrice),
-          sellingPrice: Number(this.sellingPrice),
-          currency: editing.currency ?? 'USD',
-        })
-        .subscribe({
-          next: () => {
-            this.toast.showSuccess('Product updated');
-            this.resetForm();
-            this.load(this.page());
-          },
-          error: (err) => this.toast.showError(this.extractError(err, 'Failed to update product')),
-        });
+      withMediaId((mediaId) => {
+        this.saving.set(true);
+        this.api
+          .updateCatalogProduct({
+            id: editing.id,
+            name: this.name.trim(),
+            categoryId: catId,
+            variantId: editing.variantId,
+            sku: this.sku.trim(),
+            barcodeId: editing.barcodeId,
+            barcode: this.barcode.trim() || undefined,
+            priceId: editing.priceId,
+            costPrice: Number(this.costPrice),
+            sellingPrice: Number(this.sellingPrice),
+            currency: editing.currency ?? 'USD',
+            primaryImageMediaId: mediaId,
+          })
+          .subscribe({
+            next: () => {
+              this.saving.set(false);
+              this.toast.showSuccess('Product updated');
+              this.resetForm();
+              this.load(this.page());
+            },
+            error: (err) => {
+              this.saving.set(false);
+              this.toast.showError(this.extractError(err, 'Failed to update product'));
+            },
+          });
+      });
       return;
     }
 
     const submitWithCategory = (catId: string): void => {
-      this.api
-        .createCatalogProduct({
-          categoryId: catId,
-          sku: this.sku.trim(),
-          name: this.name.trim(),
-          barcode: this.barcode.trim() || undefined,
-          costPrice: Number(this.costPrice),
-          sellingPrice: Number(this.sellingPrice),
-          currency: 'USD',
-        })
-        .subscribe({
-          next: () => {
-            this.toast.showSuccess('Product created with variant and price');
-            this.resetForm();
-            this.load(0);
-          },
-          error: (err) => this.toast.showError(this.extractError(err, 'Failed to create product')),
-        });
+      withMediaId((mediaId) => {
+        this.saving.set(true);
+        this.api
+          .createCatalogProduct({
+            categoryId: catId,
+            sku: this.sku.trim(),
+            name: this.name.trim(),
+            barcode: this.barcode.trim() || undefined,
+            costPrice: Number(this.costPrice),
+            sellingPrice: Number(this.sellingPrice),
+            currency: 'USD',
+            primaryImageMediaId: mediaId,
+          })
+          .subscribe({
+            next: () => {
+              this.saving.set(false);
+              this.toast.showSuccess('Product created with picture, variant, and price');
+              this.resetForm();
+              this.load(0);
+            },
+            error: (err) => {
+              this.saving.set(false);
+              this.toast.showError(this.extractError(err, 'Failed to create product'));
+            },
+          });
+      });
     };
 
     if (this.categoryId) {
@@ -326,7 +421,10 @@ export class ProductsPageComponent implements OnInit {
         this.categoryId = cat.id;
         submitWithCategory(cat.id);
       },
-      error: () => this.toast.showError('Failed to create default category'),
+      error: () => {
+        this.saving.set(false);
+        this.toast.showError('Failed to create default category');
+      },
     });
   }
 

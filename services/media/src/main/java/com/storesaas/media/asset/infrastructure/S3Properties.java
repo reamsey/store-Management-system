@@ -13,6 +13,7 @@ public class S3Properties {
     private String region = "us-east-1";
     private String accessKey = "minioadmin";
     private String secretKey = "minioadmin";
+    private String localDir = System.getProperty("java.io.tmpdir") + "/storesaas-media";
     private Map<String, String> buckets = new LinkedHashMap<>(Map.of(
             "product-images", "product-images",
             "business-logos", "business-logos",
@@ -57,6 +58,14 @@ public class S3Properties {
 
     public void setSecretKey(String secretKey) {
         this.secretKey = secretKey;
+    }
+
+    public String getLocalDir() {
+        return localDir;
+    }
+
+    public void setLocalDir(String localDir) {
+        this.localDir = localDir;
     }
 
     public Map<String, String> getBuckets() {

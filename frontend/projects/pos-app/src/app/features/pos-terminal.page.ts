@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { AuthService } from 'auth';
 import { I18nService, TranslatePipe } from 'i18n';
-import { MoneyPipe, ToastService, UtcDatePipe } from 'ui';
+import { MoneyPipe, ProductImageComponent, ToastService, UtcDatePipe } from 'ui';
 
 interface CartLine {
   product: ProductDto;
@@ -22,7 +22,7 @@ interface HeldCart {
 @Component({
   selector: 'app-pos-terminal',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, MoneyPipe, UtcDatePipe],
+  imports: [FormsModule, TranslatePipe, MoneyPipe, ProductImageComponent, UtcDatePipe],
   template: `
     <div style="display:flex;flex-direction:column;gap:1rem">
       <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
@@ -49,10 +49,12 @@ interface HeldCart {
             <input
               #barcodeInput
               [(ngModel)]="barcodeQuery"
+              (ngModelChange)="currentPage.set(0)"
               [placeholder]="'pos.scanBarcode' | t"
               (keyup.enter)="scanBarcode()"
               style="flex:1;padding:0.65rem;font-size:1rem;border:1px solid #94a3b8;border-radius:0.5rem" />
             <button type="button" class="pos-btn pos-btn-primary" (click)="scanBarcode()">Scan</button>
+            <button type="button" class="pos-btn" (click)="loadCatalog()">{{ 'common.refresh' | t }}</button>
           </div>
 
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.65rem">
@@ -60,29 +62,53 @@ interface HeldCart {
               type="button"
               class="pos-btn"
               [class.pos-btn-primary]="selectedCategoryId() === ''"
-              (click)="selectedCategoryId.set('')">
-              All
+              (click)="selectCategory('')">
+              All ({{ products().length }})
             </button>
             @for (c of categories(); track c.id) {
               <button
                 type="button"
                 class="pos-btn"
                 [class.pos-btn-primary]="selectedCategoryId() === c.id"
-                (click)="selectedCategoryId.set(c.id)">
+                (click)="selectCategory(c.id)">
                 {{ c.name }}
               </button>
             }
           </div>
 
-          <div class="pos-products">
-            @for (p of filteredProducts(); track p.id) {
-              <button type="button" class="pos-tile" (click)="addToCart(p)">
-                <strong>{{ p.name }}</strong>
-                <small>{{ p.sku }}</small>
-                <span>{{ p.sellingPrice | money }}</span>
-              </button>
-            }
-          </div>
+          @if (productsLoading()) {
+            <div class="pos-empty">{{ 'common.loading' | t }}</div>
+          } @else if (filteredProducts().length === 0) {
+            <div class="pos-empty">
+              No available items match this filter.
+            </div>
+          } @else {
+            <div class="pos-products">
+              @for (p of pagedProducts(); track p.id) {
+                <button type="button" class="pos-tile" (click)="addToCart(p)">
+                  <div class="pos-tile-media">
+                    <sa-product-image [mediaId]="p.imageMediaId" [name]="p.name" [size]="92" />
+                  </div>
+                  <strong>{{ p.name }}</strong>
+                  <small>{{ p.sku }}</small>
+                  <span>{{ p.sellingPrice | money }}</span>
+                </button>
+              }
+            </div>
+
+            <div class="pos-pager">
+              <span>{{ pageRangeLabel() }}</span>
+              <div style="display:flex;gap:0.4rem;align-items:center">
+                <button type="button" class="pos-btn" [disabled]="currentPage() <= 0" (click)="goToPage(currentPage() - 1)">
+                  {{ 'common.previous' | t }}
+                </button>
+                <span>{{ 'common.page' | t }} {{ currentPage() + 1 }} {{ 'common.of' | t }} {{ totalPages() }}</span>
+                <button type="button" class="pos-btn" [disabled]="currentPage() + 1 >= totalPages()" (click)="goToPage(currentPage() + 1)">
+                  {{ 'common.next' | t }}
+                </button>
+              </div>
+            </div>
+          }
         </div>
 
         <div class="pos-card" style="display:flex;flex-direction:column;gap:0.75rem">
@@ -102,9 +128,12 @@ interface HeldCart {
 
           @for (line of cart(); track line.product.id) {
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:0.45rem">
-              <div>
-                <strong>{{ line.product.name }}</strong>
-                <div style="font-size:0.8rem;color:#64748b">{{ line.product.sellingPrice | money }} x {{ line.qty }}</div>
+              <div style="display:flex;align-items:center;gap:0.5rem">
+                <sa-product-image [mediaId]="line.product.imageMediaId" [name]="line.product.name" [size]="38" />
+                <div>
+                  <strong>{{ line.product.name }}</strong>
+                  <div style="font-size:0.8rem;color:#64748b">{{ line.product.sellingPrice | money }} x {{ line.qty }}</div>
+                </div>
               </div>
               <div style="display:flex;gap:0.35rem;align-items:center">
                 <button type="button" class="pos-btn" (click)="adjustQty(line.product.id, -1)">-</button>
@@ -244,8 +273,11 @@ export class PosTerminalPageComponent implements OnInit {
   readonly branches = signal<BranchDto[]>([]);
   readonly shiftPromptOpen = signal(false);
   readonly products = signal<ProductDto[]>([]);
+  readonly productsLoading = signal(false);
   readonly categories = signal<CategoryDto[]>([]);
   readonly selectedCategoryId = signal('');
+  readonly currentPage = signal(0);
+  readonly pageSize = 12;
   readonly cart = signal<CartLine[]>([]);
   readonly heldCarts = signal<HeldCart[]>([]);
   readonly checkoutOpen = signal(false);
@@ -271,14 +303,30 @@ export class PosTerminalPageComponent implements OnInit {
     });
   });
 
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredProducts().length / this.pageSize)));
+
+  readonly pagedProducts = computed(() => {
+    const safePage = Math.min(this.currentPage(), this.totalPages() - 1);
+    const start = Math.max(0, safePage) * this.pageSize;
+    return this.filteredProducts().slice(start, start + this.pageSize);
+  });
+
+  readonly pageRangeLabel = computed(() => {
+    const total = this.filteredProducts().length;
+    if (total === 0) return '0 items';
+    const safePage = Math.min(this.currentPage(), this.totalPages() - 1);
+    const start = Math.max(0, safePage) * this.pageSize + 1;
+    const end = Math.min(total, start + this.pagedProducts().length - 1);
+    return `Showing ${start}-${end} of ${total} items`;
+  });
+
   readonly grandTotalUsd = computed(() => {
     const subtotal = this.cart().reduce((sum, l) => sum + l.product.sellingPrice * l.qty - l.lineDiscount, 0);
     return Math.max(0, Number((subtotal - this.orderDiscount).toFixed(2)));
   });
 
   ngOnInit(): void {
-    this.api.listProducts({ page: 0, size: 100 }).subscribe({ next: (p) => this.products.set(p.content), error: () => {} });
-    this.api.listCategories().subscribe({ next: (c) => this.categories.set(c.content), error: () => {} });
+    this.loadCatalog();
     this.api.listBranches().subscribe({
       next: (b) => {
         this.branches.set(b);
@@ -287,6 +335,31 @@ export class PosTerminalPageComponent implements OnInit {
       },
       error: () => this.loadCurrentShift(true),
     });
+  }
+
+  loadCatalog(): void {
+    this.productsLoading.set(true);
+    this.api.listProducts({ page: 0, size: 200 }).subscribe({
+      next: (p) => {
+        this.products.set(p.content);
+        this.productsLoading.set(false);
+      },
+      error: () => {
+        this.productsLoading.set(false);
+        this.toast.showError('Failed to load products');
+      },
+    });
+    this.api.listCategories().subscribe({ next: (c) => this.categories.set(c.content), error: () => {} });
+  }
+
+  selectCategory(categoryId: string): void {
+    this.selectedCategoryId.set(categoryId);
+    this.currentPage.set(0);
+  }
+
+  goToPage(page: number): void {
+    const bounded = Math.max(0, Math.min(page, this.totalPages() - 1));
+    this.currentPage.set(bounded);
   }
 
   loadCurrentShift(promptIfClosed = false): void {

@@ -25,6 +25,8 @@ spring:
 
 media:
   s3:
+    enabled: false
+    local-dir: ./data/media
     endpoint: http://localhost:9000
     access-key: ${MINIO_ROOT_USER:minioadmin}
     secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { MoneyPipe, UtcDatePipe, formatDateTime } from './pipes';
+import { ProductImageComponent } from './product-image.component';
 import { I18nService } from 'i18n';
 
 describe('MoneyPipe', () => {
@@ -28,5 +29,18 @@ describe('UtcDatePipe & formatDateTime', () => {
     expect(formatted).toContain('2026');
     expect(formatted).toMatch(/\d{2}:\d{2}:\d{2}/);
     expect(pipe.transform('2026-12-15T03:22:16Z')).toBe(formatted);
+  });
+});
+
+describe('ProductImageComponent', () => {
+  it('renders fallback SVG initials when no mediaId is provided', () => {
+    TestBed.configureTestingModule({ imports: [ProductImageComponent] });
+    const fixture = TestBed.createComponent(ProductImageComponent);
+    fixture.componentRef.setInput('name', 'Matcha Bottle');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('MB');
+    expect((fixture.nativeElement as HTMLElement).querySelector('svg')).not.toBeNull();
   });
 });

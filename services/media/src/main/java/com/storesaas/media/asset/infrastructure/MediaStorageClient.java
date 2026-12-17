@@ -9,6 +9,8 @@ public interface MediaStorageClient {
 
     void putObject(String bucket, String objectKey, byte[] content, String contentType);
 
+    byte[] getObject(String bucket, String objectKey);
+
     void deleteObject(String bucket, String objectKey);
 
     String createPresignedUrl(String method, String bucket, String objectKey, Duration ttl);

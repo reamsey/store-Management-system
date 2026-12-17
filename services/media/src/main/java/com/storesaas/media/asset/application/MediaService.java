@@ -153,6 +153,19 @@ public class MediaService {
         return toDtoWithUrls(asset);
     }
 
+    public record MediaContent(byte[] content, String contentType, String filename) {
+    }
+
+    @Transactional(readOnly = true)
+    public MediaContent getContent(UUID id, boolean thumbnail) {
+        MediaAsset asset = requireActiveAsset(id);
+        boolean useThumb = thumbnail && asset.getThumbnailObjectKey() != null;
+        String key = useThumb ? asset.getThumbnailObjectKey() : asset.getObjectKey();
+        String contentType = useThumb ? "image/png" : asset.getContentType();
+        byte[] bytes = storageClient.getObject(asset.getBucket(), key);
+        return new MediaContent(bytes, contentType, asset.getOriginalFilename());
+    }
+
     @Transactional(readOnly = true)
     public DownloadUrlsDto getDownloadUrls(UUID id) {
         MediaAsset asset = requireActiveAsset(id);
