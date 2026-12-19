@@ -458,3 +458,21 @@ export interface NotificationDto {
   readFlag: boolean;
   createdAt: string;
 }
+
+export interface BusinessSettingsDto {
+  id: string;
+  businessId: string;
+  receiptFooter?: string;
+  taxRate: number;
+  lowStockDefaultThreshold: number;
+  allowNegativeStock: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UpdateBusinessSettingsRequest {
+  receiptFooter?: string;
+  taxRate: number;
+  lowStockDefaultThreshold: number;
+  allowNegativeStock: boolean;
+}

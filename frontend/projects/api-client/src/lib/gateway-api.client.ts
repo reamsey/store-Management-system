@@ -7,6 +7,7 @@ import {
   BranchDto,
   BrandDto,
   BusinessDto,
+  BusinessSettingsDto,
   CashierShiftDto,
   CategoryDto,
   CreateCatalogProductInput,
@@ -35,6 +36,7 @@ import {
   SubscriptionDto,
   SupplierDto,
   UnitDto,
+  UpdateBusinessSettingsRequest,
   UpdateCatalogProductInput,
   UpdateUserInput,
   UserProfileDto,
@@ -735,6 +737,18 @@ export class GatewayApiClient {
 
   listBranches(): Observable<BranchDto[]> {
     return this.unwrap(this.http.get<ApiResponse<BranchDto[]>>(this.url('business', '/v1/branches')));
+  }
+
+  getBusinessSettings(): Observable<BusinessSettingsDto> {
+    return this.unwrap(
+      this.http.get<ApiResponse<BusinessSettingsDto>>(this.url('business', '/v1/business-settings')),
+    );
+  }
+
+  updateBusinessSettings(request: UpdateBusinessSettingsRequest): Observable<BusinessSettingsDto> {
+    return this.unwrap(
+      this.http.put<ApiResponse<BusinessSettingsDto>>(this.url('business', '/v1/business-settings'), request),
+    );
   }
 
   // Subscription

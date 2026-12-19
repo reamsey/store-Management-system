@@ -23,14 +23,14 @@ public class BusinessSettingsService {
         this.settingsMapper = settingsMapper;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public BusinessSettingsResponse getCurrent() {
-        return settingsMapper.toResponse(findCurrent());
+        return settingsMapper.toResponse(findOrCreateCurrent());
     }
 
     @Transactional
     public BusinessSettingsResponse updateCurrent(UpdateBusinessSettingsRequest request) {
-        BusinessSettings settings = findCurrent();
+        BusinessSettings settings = findOrCreateCurrent();
         settings.setReceiptFooter(request.receiptFooter());
         settings.setTaxRate(request.taxRate());
         settings.setLowStockDefaultThreshold(request.lowStockDefaultThreshold());
@@ -38,8 +38,14 @@ public class BusinessSettingsService {
         return settingsMapper.toResponse(settingsRepository.save(settings));
     }
 
-    private BusinessSettings findCurrent() {
-        return settingsRepository.findByBusinessId(TenantContext.requireBusinessId())
-                .orElseThrow(() -> new BusinessException(BusinessErrorCode.SETTINGS_NOT_FOUND));
+    private BusinessSettings findOrCreateCurrent() {
+        String businessId = TenantContext.requireBusinessId();
+        return settingsRepository.findByBusinessId(businessId)
+                .orElseGet(() -> {
+                    BusinessSettings defaults = new BusinessSettings();
+                    defaults.setBusinessId(businessId);
+                    defaults.setAllowNegativeStock(false);
+                    return settingsRepository.save(defaults);
+                });
     }
 }

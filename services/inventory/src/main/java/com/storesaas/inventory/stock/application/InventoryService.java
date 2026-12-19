@@ -145,11 +145,22 @@ public class InventoryService {
             String referenceType,
             UUID referenceId,
             List<StockLineMutation> lines) {
+        recordStockOut(branchId, requestedLocationId, referenceType, referenceId, lines, false);
+    }
+
+    @Transactional
+    public void recordStockOut(
+            UUID branchId,
+            UUID requestedLocationId,
+            String referenceType,
+            UUID referenceId,
+            List<StockLineMutation> lines,
+            boolean allowNegativeStock) {
         if (requestedLocationId != null) {
             UUID locationId = resolveOrCreateLocation(branchId, requestedLocationId);
             for (StockLineMutation line : lines) {
                 StockBalance balance = lockOrCreateBalance(locationId, line.productId(), line.variantId());
-                deductBalance(balance, line.qty(), line.unitCost(), referenceType, referenceId);
+                deductBalance(balance, line.qty(), line.unitCost(), referenceType, referenceId, allowNegativeStock);
             }
             return;
         }
@@ -160,15 +171,15 @@ public class InventoryService {
             if (candidates.isEmpty()) {
                 UUID fallbackLocationId = resolveOrCreateLocation(branchId, null);
                 StockBalance balance = lockOrCreateBalance(fallbackLocationId, line.productId(), line.variantId());
-                deductBalance(balance, line.qty(), line.unitCost(), referenceType, referenceId);
+                deductBalance(balance, line.qty(), line.unitCost(), referenceType, referenceId, allowNegativeStock);
                 continue;
             }
 
             BigDecimal totalAvailable = candidates.stream()
                     .map(StockBalance::getAvailable)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (totalAvailable.compareTo(line.qty()) < 0) {
-                candidates.getFirst().decrease(line.qty());
+            if (!allowNegativeStock && totalAvailable.compareTo(line.qty()) < 0) {
+                candidates.getFirst().decrease(line.qty(), false);
             }
 
             BigDecimal remaining = line.qty();
@@ -181,8 +192,11 @@ public class InventoryService {
                     continue;
                 }
                 BigDecimal deductQty = available.min(remaining);
-                deductBalance(candidate, deductQty, line.unitCost(), referenceType, referenceId);
+                deductBalance(candidate, deductQty, line.unitCost(), referenceType, referenceId, allowNegativeStock);
                 remaining = remaining.subtract(deductQty);
+            }
+            if (remaining.signum() > 0 && allowNegativeStock) {
+                deductBalance(candidates.getFirst(), remaining, line.unitCost(), referenceType, referenceId, true);
             }
         }
     }
@@ -192,8 +206,9 @@ public class InventoryService {
             BigDecimal qty,
             BigDecimal requestedUnitCost,
             String referenceType,
-            UUID referenceId) {
-        balance.decrease(qty);
+            UUID referenceId,
+            boolean allowNegativeStock) {
+        balance.decrease(qty, allowNegativeStock);
         StockBalance saved = balanceRepository.save(balance);
         BigDecimal cost = requestedUnitCost != null ? requestedUnitCost : saved.getAverageUnitCost();
         recordMovementAndPublish(

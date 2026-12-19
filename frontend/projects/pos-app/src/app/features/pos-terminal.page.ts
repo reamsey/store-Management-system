@@ -1,6 +1,6 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto, UnitDto } from 'api-client';
+import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto, StockBalanceDto, UnitDto } from 'api-client';
 import { AuthService } from 'auth';
 import { I18nService, TranslatePipe } from 'i18n';
 import { MoneyPipe, ProductImageComponent, ToastService, UtcDatePipe } from 'ui';
@@ -64,7 +64,7 @@ interface HeldCart {
             <button type="button" class="pos-btn" (click)="loadCatalog()">{{ 'common.refresh' | t }}</button>
           </div>
 
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.65rem">
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin-top:0.65rem">
             <button
               type="button"
               class="pos-btn"
@@ -81,6 +81,12 @@ interface HeldCart {
                 {{ c.name }}
               </button>
             }
+            <span
+              [style.background]="allowNegativeStock() ? '#fef3c7' : '#dcfce7'"
+              [style.color]="allowNegativeStock() ? '#92400e' : '#166534'"
+              style="margin-left:auto;padding:0.25rem 0.6rem;border-radius:999px;font-size:0.78rem;font-weight:700">
+              {{ allowNegativeStock() ? 'Over-Stock Sale: ALLOWED' : 'Over-Stock Sale: BLOCKED' }}
+            </span>
           </div>
 
           @if (productsLoading()) {
@@ -98,6 +104,11 @@ interface HeldCart {
                   </div>
                   <strong>{{ p.name }}</strong>
                   <small>{{ p.sku }}@if (unitName(p.unitId); as u) { · {{ u }} }</small>
+                  <small
+                    [style.color]="availableStock(p.id) <= 0 ? '#dc2626' : '#047857'"
+                    style="font-weight:600">
+                    {{ availableStock(p.id) <= 0 ? 'Out of stock (' + availableStock(p.id) + ')' : 'Stock: ' + availableStock(p.id) }}
+                  </small>
                   <span>{{ p.sellingPrice | money }}</span>
                 </button>
               }
@@ -364,6 +375,8 @@ export class PosTerminalPageComponent implements OnInit {
   readonly productsLoading = signal(false);
   readonly categories = signal<CategoryDto[]>([]);
   readonly units = signal<UnitDto[]>([]);
+  readonly stockBalances = signal<StockBalanceDto[]>([]);
+  readonly allowNegativeStock = signal(false);
   readonly selectedCategoryId = signal('');
   readonly currentPage = signal(0);
   readonly pageSize = 12;
@@ -463,6 +476,24 @@ export class PosTerminalPageComponent implements OnInit {
     });
     this.api.listCategories().subscribe({ next: (c) => this.categories.set(c.content), error: () => {} });
     this.api.listUnits(true).subscribe({ next: (u) => this.units.set(u), error: () => {} });
+    this.loadStockPolicy();
+  }
+
+  loadStockPolicy(): void {
+    this.api.getBusinessSettings().subscribe({
+      next: (s) => this.allowNegativeStock.set(Boolean(s.allowNegativeStock)),
+      error: () => {},
+    });
+    this.api.listStockBalances({ page: 0, size: 200 }).subscribe({
+      next: (res) => this.stockBalances.set(res.content),
+      error: () => {},
+    });
+  }
+
+  availableStock(productId: string): number {
+    return this.stockBalances()
+      .filter((b) => b.productId === productId)
+      .reduce((sum, b) => sum + Number(b.available ?? 0), 0);
   }
 
   unitName(unitId?: string): string {
@@ -607,8 +638,16 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   addToCart(product: ProductDto): void {
+    const existing = this.cart().find((l) => l.product.id === product.id);
+    const nextQty = (existing?.qty ?? 0) + 1;
+    if (!this.allowNegativeStock()) {
+      const stock = this.availableStock(product.id);
+      if (nextQty > stock) {
+        this.toast.showWarning(`Cannot sell over stock for ${product.name}. Available: ${stock}`);
+        return;
+      }
+    }
     this.cart.update((lines) => {
-      const existing = lines.find((l) => l.product.id === product.id);
       if (existing) {
         return lines.map((l) => (l.product.id === product.id ? { ...l, qty: l.qty + 1 } : l));
       }
@@ -617,6 +656,14 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   adjustQty(productId: string, delta: number): void {
+    if (delta > 0 && !this.allowNegativeStock()) {
+      const line = this.cart().find((l) => l.product.id === productId);
+      const stock = this.availableStock(productId);
+      if (line && line.qty + delta > stock) {
+        this.toast.showWarning(`Cannot sell over stock for ${line.product.name}. Available: ${stock}`);
+        return;
+      }
+    }
     this.cart.update((lines) =>
       lines
         .map((l) => (l.product.id === productId ? { ...l, qty: l.qty + delta } : l))
@@ -647,6 +694,15 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   openCheckout(): void {
+    if (!this.allowNegativeStock()) {
+      const overLine = this.cart().find((l) => l.qty > this.availableStock(l.product.id));
+      if (overLine) {
+        this.toast.showWarning(
+          `Cannot sell over stock for ${overLine.product.name}. Available: ${this.availableStock(overLine.product.id)}`,
+        );
+        return;
+      }
+    }
     this.amountTenderedUsd = this.grandTotalUsd();
     this.amountTenderedKhr = 0;
     this.checkoutOpen.set(true);
@@ -683,6 +739,7 @@ export class PosTerminalPageComponent implements OnInit {
             this.pollOrderCompletion(order.id, 6);
           } else {
             this.refreshShift();
+            setTimeout(() => this.loadStockPolicy(), 800);
           }
         },
         error: () => this.toast.showError('Sale checkout failed'),

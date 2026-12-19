@@ -3,6 +3,7 @@ package com.storesaas.sales.events.infrastructure;
 import com.storesaas.platform.common.context.TenantContext;
 import com.storesaas.platform.event.EventEnvelope;
 import com.storesaas.platform.event.KafkaEventPublisher;
+import com.storesaas.sales.clients.infrastructure.SalesIntegrationGateway;
 import com.storesaas.sales.events.infrastructure.SalesEventPayloads.SaleCompletedPayload;
 import com.storesaas.sales.events.infrastructure.SalesEventPayloads.SaleLineEventPayload;
 import com.storesaas.sales.events.infrastructure.SalesEventPayloads.SalesReturnCreatedPayload;
@@ -28,12 +29,15 @@ public class SalesEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(SalesEventPublisher.class);
 
     private final ObjectProvider<KafkaEventPublisher> publisherProvider;
+    private final ObjectProvider<SalesIntegrationGateway> integrationGatewayProvider;
     private final String topic;
 
     public SalesEventPublisher(
             ObjectProvider<KafkaEventPublisher> publisherProvider,
+            ObjectProvider<SalesIntegrationGateway> integrationGatewayProvider,
             @Value("${sales.kafka.topics.sales:sales.events}") String topic) {
         this.publisherProvider = publisherProvider;
+        this.integrationGatewayProvider = integrationGatewayProvider;
         this.topic = topic;
     }
 
@@ -43,6 +47,8 @@ public class SalesEventPublisher {
                         l.getProductId(), l.getVariantId(), l.getQty(),
                         l.getUnitPrice(), l.getUnitCost(), l.getLineTotal()))
                 .toList();
+        SalesIntegrationGateway gateway = integrationGatewayProvider.getIfAvailable();
+        boolean allowNegativeStock = gateway != null && gateway.resolveAllowNegativeStock();
         SaleCompletedPayload payload = new SaleCompletedPayload(
                 order.getId(),
                 order.getSaleNumber(),
@@ -59,6 +65,7 @@ public class SalesEventPublisher {
                 order.getTaxAmount(),
                 order.getTotalAmount(),
                 lines,
+                allowNegativeStock,
                 Instant.now());
         publishAfterCommit(EVENT_SALE_COMPLETED, order.getBusinessId(), payload);
     }

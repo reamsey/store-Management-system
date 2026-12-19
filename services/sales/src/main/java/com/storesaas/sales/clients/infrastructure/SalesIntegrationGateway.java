@@ -21,16 +21,31 @@ public class SalesIntegrationGateway {
 
     private final ProductServiceHttpClient productClient;
     private final PaymentServiceHttpClient paymentClient;
+    private final BusinessSettingsHttpClient businessSettingsClient;
     private final boolean remoteEnabled;
 
     public SalesIntegrationGateway(
             PlatformClientFactory clientFactory,
             @Value("${sales.clients.product-service-id:product-service}") String productServiceId,
             @Value("${sales.clients.payment-service-id:payment}") String paymentServiceId,
+            @Value("${sales.clients.business-service-id:business}") String businessServiceId,
             @Value("${sales.clients.remote-enabled:true}") boolean remoteEnabled) {
         this.productClient = clientFactory.createClient(productServiceId, ProductServiceHttpClient.class);
         this.paymentClient = clientFactory.createClient(paymentServiceId, PaymentServiceHttpClient.class);
+        this.businessSettingsClient = clientFactory.createClient(businessServiceId, BusinessSettingsHttpClient.class);
         this.remoteEnabled = remoteEnabled;
+    }
+
+    public boolean resolveAllowNegativeStock() {
+        if (!remoteEnabled) {
+            return false;
+        }
+        try {
+            var response = businessSettingsClient.getCurrentSettings();
+            return response != null && response.data() != null && response.data().allowNegativeStock();
+        } catch (RestClientException ex) {
+            return false;
+        }
     }
 
     public ResolvedPricing resolveProductPricing(

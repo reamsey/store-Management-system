@@ -93,7 +93,9 @@ public class InventoryEventListener {
             }
             if (EVENT_SALE_COMPLETED.equals(evt.type())) {
                 UUID refId = uuidOrDefault(payload, "saleId", evt.eventId());
-                inventoryService.recordStockOut(branchId, locationId, "SALE", refId, lines);
+                boolean allowNegative = payload.hasNonNull("allowNegativeStock")
+                        && payload.get("allowNegativeStock").asBoolean(false);
+                inventoryService.recordStockOut(branchId, locationId, "SALE", refId, lines, allowNegative);
             } else {
                 UUID refId = uuidOrDefault(payload, "returnId", evt.eventId());
                 inventoryService.recordStockIn(branchId, locationId, "SALES_RETURN", refId, lines);

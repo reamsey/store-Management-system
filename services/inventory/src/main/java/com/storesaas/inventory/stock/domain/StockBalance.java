@@ -55,10 +55,14 @@ public class StockBalance extends TenantBaseEntity {
     }
 
     public void decrease(BigDecimal qty) {
+        decrease(qty, false);
+    }
+
+    public void decrease(BigDecimal qty, boolean allowNegative) {
         if (qty == null || qty.signum() <= 0) {
             throw new IllegalArgumentException("qty must be positive");
         }
-        if (this.available.compareTo(qty) < 0) {
+        if (!allowNegative && this.available.compareTo(qty) < 0) {
             throw new BusinessException(
                     InventoryErrorCode.INSUFFICIENT_STOCK,
                     "Insufficient stock for product " + productId + ": available=" + available + ", requested=" + qty);

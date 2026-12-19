@@ -66,10 +66,13 @@ class SalesServiceUnitTest {
         SalesIntegrationGateway gateway = mock(SalesIntegrationGateway.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<KafkaEventPublisher> publisherProvider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<SalesIntegrationGateway> gatewayProvider = mock(ObjectProvider.class);
         KafkaEventPublisher kafkaPublisher = mock(KafkaEventPublisher.class);
         when(publisherProvider.getIfAvailable()).thenReturn(kafkaPublisher);
+        when(gatewayProvider.getIfAvailable()).thenReturn(gateway);
 
-        SalesEventPublisher eventPublisher = new SalesEventPublisher(publisherProvider, "sales.events");
+        SalesEventPublisher eventPublisher = new SalesEventPublisher(publisherProvider, gatewayProvider, "sales.events");
         SalesService service = new SalesService(
                 shiftRepo, orderRepo, seqRepo, receiptRepo, returnRepo, gateway, mapper, eventPublisher);
 

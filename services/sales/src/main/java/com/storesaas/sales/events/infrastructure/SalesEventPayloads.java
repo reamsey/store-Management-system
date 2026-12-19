@@ -35,6 +35,7 @@ public final class SalesEventPayloads {
             BigDecimal taxAmount,
             BigDecimal totalAmount,
             List<SaleLineEventPayload> lines,
+            boolean allowNegativeStock,
             Instant occurredAt) {
     }
 
