@@ -51,6 +51,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/reports.page').then((m) => m.ReportsPageComponent),
   },
   {
+    path: 'reports/:reportKey',
+    canActivate: [roleGuard(['OWNER', 'MANAGER', 'ACCOUNTANT'])],
+    loadComponent: () => import('./features/report-detail.page').then((m) => m.ReportDetailPageComponent),
+  },
+  {
     path: 'subscription',
     canActivate: [roleGuard(['OWNER'])],
     loadComponent: () => import('./features/subscription.page').then((m) => m.SubscriptionPageComponent),
