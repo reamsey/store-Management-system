@@ -301,11 +301,14 @@ export interface SaleOrderDto {
   shiftId?: string;
   branchId: string;
   cashierUserId?: string;
+  customerId?: string;
   status: string;
   paymentMethod: string;
   currency: 'USD' | 'KHR';
   subtotalAmount: number;
-  discountTotal: number;
+  discountTotal?: number;
+  lineDiscountTotal?: number;
+  orderDiscountAmount?: number;
   taxAmount: number;
   totalAmount: number;
   completedAt?: string;
@@ -315,6 +318,30 @@ export interface SaleOrderDto {
     productName?: string;
     qty: number;
     unitPrice: number;
+    lineDiscount?: number;
+    lineTotal: number;
+  }>;
+}
+
+export interface SalesReturnDto {
+  id: string;
+  businessId: string;
+  returnNumber: string;
+  saleOrderId: string;
+  branchId: string;
+  locationId?: string;
+  reason?: string;
+  refundTotal: number;
+  currency: 'USD' | 'KHR';
+  status: string;
+  confirmedAt: string;
+  lines: Array<{
+    id: string;
+    productId: string;
+    variantId?: string;
+    qtyReturned: number;
+    unitPrice: number;
+    unitCost: number;
     lineTotal: number;
   }>;
 }

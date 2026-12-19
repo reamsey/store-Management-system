@@ -28,6 +28,7 @@ import {
   RoleDto,
   SaleOrderDto,
   SalesReportRowDto,
+  SalesReturnDto,
   StockBalanceDto,
   StockMovementDto,
   StockSnapshotDto,
@@ -598,6 +599,16 @@ export class GatewayApiClient {
     if (params?.mineOnly) httpParams = httpParams.set('mineOnly', true);
     return this.unwrap(
       this.http.get<ApiResponse<PageResponse<SaleOrderDto>>>(this.url('sales', '/v1/sales/orders'), {
+        params: httpParams,
+      }),
+    );
+  }
+
+  listSalesReturns(params?: PageParams & { saleOrderId?: string }): Observable<PageResponse<SalesReturnDto>> {
+    let httpParams = this.pageParams(params);
+    if (params?.saleOrderId) httpParams = httpParams.set('saleOrderId', params.saleOrderId);
+    return this.unwrap(
+      this.http.get<ApiResponse<PageResponse<SalesReturnDto>>>(this.url('sales', '/v1/sales/returns'), {
         params: httpParams,
       }),
     );

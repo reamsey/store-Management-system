@@ -359,6 +359,12 @@ public class SalesService {
         return mapper.toReturnDto(saved);
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<SalesReturnDto> listReturns(UUID saleOrderId, PageRequestParams params) {
+        Page<SalesReturn> page = returnRepository.search(saleOrderId, PaginationSupport.toPageable(params));
+        return PaginationSupport.toPageResponse(page, mapper::toReturnDto);
+    }
+
     private String allocateNextReceiptNumber(String businessId, UUID branchId) {
         ReceiptSequence sequence = sequenceRepository.findByBranchIdForUpdate(branchId)
                 .orElseGet(() -> {

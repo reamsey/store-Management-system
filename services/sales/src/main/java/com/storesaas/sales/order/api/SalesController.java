@@ -116,6 +116,18 @@ public class SalesController {
         return ApiResponse.ok(salesService.getReceiptByNumber(receiptNumber));
     }
 
+    @GetMapping("/returns")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<PageResponse<SalesReturnDto>> listReturns(
+            @RequestParam(required = false) UUID saleOrderId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = "confirmedAt") String sortBy,
+            @RequestParam(defaultValue = "DESC") PageRequestParams.SortDirection direction) {
+        return ApiResponse.ok(salesService.listReturns(
+                saleOrderId, new PageRequestParams(page, size, sortBy, direction)));
+    }
+
     @PostMapping("/returns")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'OWNER', 'PLATFORM_ADMIN')")

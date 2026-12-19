@@ -155,5 +155,9 @@ class SalesWebTest {
                         .with(cashier2))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content.length()").value(0));
+
+        mockMvc.perform(get("/v1/sales/returns").with(cashierBiz1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
     }
 }
