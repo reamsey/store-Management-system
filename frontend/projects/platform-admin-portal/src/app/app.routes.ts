@@ -26,6 +26,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/users.page').then((m) => m.UsersPageComponent),
   },
   {
+    path: 'inventory',
+    canActivate: [roleGuard(adminOnly)],
+    loadComponent: () => import('./features/inventory.page').then((m) => m.AdminInventoryPageComponent),
+  },
+  {
     path: 'moderation',
     canActivate: [roleGuard(adminOnly)],
     loadComponent: () => import('./features/moderation.page').then((m) => m.ModerationPageComponent),

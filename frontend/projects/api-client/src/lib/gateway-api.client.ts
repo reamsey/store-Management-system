@@ -534,6 +534,18 @@ export class GatewayApiClient {
     );
   }
 
+  adjustStock(body: {
+    locationId: string;
+    productId: string;
+    variantId?: string;
+    deltaQty: number;
+    reason: string;
+  }): Observable<unknown> {
+    return this.unwrap(
+      this.http.post<ApiResponse<unknown>>(this.url('inventory', '/v1/inventory/adjustments'), body),
+    );
+  }
+
   // Sales & POS
   listShifts(params?: PageParams): Observable<PageResponse<CashierShiftDto>> {
     let httpParams = this.pageParams(params);
