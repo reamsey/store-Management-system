@@ -1,8 +1,10 @@
 import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { CategoryDto, GatewayApiClient, ProductDto, UnitDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
 import { ProductImageComponent, ToastService } from 'ui';
+import { escapeHtml, generateBarcodeSvgMarkup } from './barcode-svg';
 
 @Component({
   selector: 'app-products-page',
@@ -128,7 +130,8 @@ import { ProductImageComponent, ToastService } from 'ui';
                     <td style="padding:0.7rem">{{ p.costPrice }}</td>
                     <td style="padding:0.7rem">{{ p.sellingPrice }}</td>
                     <td style="padding:0.7rem">{{ p.currency }}</td>
-                    <td style="padding:0.7rem;display:flex;gap:0.4rem">
+                    <td style="padding:0.7rem;display:flex;gap:0.4rem;flex-wrap:wrap">
+                      <button type="button" class="sa-btn" (click)="openBarcodeModal(p)">Barcode</button>
                       <button type="button" class="sa-btn" (click)="startEdit(p)">{{ 'common.edit' | t }}</button>
                       <button type="button" class="sa-btn sa-btn-danger" (click)="remove(p)">{{ 'common.delete' | t }}</button>
                     </td>
@@ -202,12 +205,83 @@ import { ProductImageComponent, ToastService } from 'ui';
           </table>
         </div>
       </div>
+      @if (barcodeProduct(); as bp) {
+        <div
+          style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:1000"
+          (click)="barcodeProduct.set(null)">
+          <div
+            class="sa-card"
+            style="width:100%;max-width:460px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.2)"
+            (click)="$event.stopPropagation()">
+            <h3 style="margin-top:0">Print Barcode Sticker</h3>
+            <p style="margin-top:0;color:#64748b;font-size:0.88rem">
+              Product: <strong>{{ bp.name }}</strong>
+            </p>
+
+            <div class="sa-form-grid" style="margin-bottom:0.85rem">
+              <div class="sa-field">
+                <label>Barcode Value (Code 128)</label>
+                <input name="barcodePrintValue" [(ngModel)]="barcodePrintValue" placeholder="8850001001" />
+              </div>
+              <div class="sa-field">
+                <label>Copies (Stickers)</label>
+                <input name="barcodeCopies" type="number" min="1" max="200" step="1" [(ngModel)]="barcodeCopies" />
+              </div>
+              <div class="sa-field">
+                <label>Sticker Size</label>
+                <select name="barcodeSize" [(ngModel)]="barcodeSize">
+                  <option value="50x30">50 × 30 mm (Standard)</option>
+                  <option value="40x25">40 × 25 mm (Small)</option>
+                  <option value="60x40">60 × 40 mm (Large)</option>
+                </select>
+              </div>
+              <div class="sa-field" style="display:flex;flex-direction:column;justify-content:center;gap:0.35rem">
+                <label style="display:flex;align-items:center;gap:0.4rem;font-weight:500">
+                  <input type="checkbox" name="showPrice" [(ngModel)]="barcodeShowPrice" />
+                  Show Price
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem;font-weight:500">
+                  <input type="checkbox" name="showSku" [(ngModel)]="barcodeShowSku" />
+                  Show SKU
+                </label>
+              </div>
+            </div>
+
+            <div style="border:1px dashed #94a3b8;border-radius:8px;padding:0.75rem;text-align:center;background:#fff;margin-bottom:1rem">
+              <div style="font-size:0.75rem;color:#64748b;margin-bottom:0.35rem">Sticker Preview</div>
+              <div style="max-width:240px;margin:0 auto;border:1px solid #e2e8f0;padding:0.5rem;border-radius:4px">
+                <div style="font-weight:700;font-size:0.86rem;margin-bottom:0.2rem;color:#0f172a">{{ bp.name }}</div>
+                <div [innerHTML]="previewBarcodeSvg()"></div>
+                <div style="font-family:monospace;font-size:0.8rem;letter-spacing:0.08em;margin-top:0.2rem;color:#0f172a">
+                  {{ barcodePrintValue || bp.barcode || bp.sku }}
+                </div>
+                <div style="display:flex;justify-content:center;gap:0.5rem;font-size:0.78rem;margin-top:0.15rem;color:#334155">
+                  @if (barcodeShowSku) {
+                    <span>{{ bp.sku }}</span>
+                  }
+                  @if (barcodeShowPrice) {
+                    <strong>{{ bp.currency === 'KHR' ? '៛' : '$' }}{{ bp.sellingPrice }}</strong>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+              <button type="button" class="sa-btn" (click)="barcodeProduct.set(null)">{{ 'common.cancel' | t }}</button>
+              <button type="button" class="sa-btn sa-btn-primary" (click)="printBarcodeStickers()">
+                Print {{ barcodeCopies }} Sticker{{ barcodeCopies === 1 ? '' : 's' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
 export class ProductsPageComponent implements OnInit {
   private readonly api = inject(GatewayApiClient);
   private readonly toast = inject(ToastService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   @ViewChild('pictureInput') pictureInput?: ElementRef<HTMLInputElement>;
 
@@ -220,8 +294,15 @@ export class ProductsPageComponent implements OnInit {
   readonly totalPages = signal(1);
   readonly editingProduct = signal<ProductDto | null>(null);
   readonly editingCategory = signal<CategoryDto | null>(null);
+  readonly barcodeProduct = signal<ProductDto | null>(null);
   readonly selectedPictureFile = signal<File | null>(null);
   readonly picturePreviewUrl = signal<string | null>(null);
+
+  barcodePrintValue = '';
+  barcodeCopies = 1;
+  barcodeSize: '50x30' | '40x25' | '60x40' = '50x30';
+  barcodeShowPrice = true;
+  barcodeShowSku = true;
 
   searchQuery = '';
   filterCategoryId = '';
@@ -311,6 +392,89 @@ export class ProductsPageComponent implements OnInit {
     } else {
       this.picturePreviewUrl.set(null);
     }
+  }
+
+  openBarcodeModal(product: ProductDto): void {
+    this.barcodeProduct.set(product);
+    this.barcodePrintValue = (product.barcode || product.sku || '').trim();
+    this.barcodeCopies = 1;
+    this.barcodeSize = '50x30';
+    this.barcodeShowPrice = true;
+    this.barcodeShowSku = true;
+  }
+
+  previewBarcodeSvg(): SafeHtml {
+    const product = this.barcodeProduct();
+    const code = (this.barcodePrintValue || product?.barcode || product?.sku || 'ITEM').trim();
+    return this.sanitizer.bypassSecurityTrustHtml(generateBarcodeSvgMarkup(code, 42, 1.6));
+  }
+
+  printBarcodeStickers(): void {
+    const product = this.barcodeProduct();
+    if (!product || typeof window === 'undefined') return;
+    const code = (this.barcodePrintValue || product.barcode || product.sku || 'ITEM').trim();
+    const copies = Math.max(1, Math.min(200, Math.floor(Number(this.barcodeCopies) || 1)));
+    const [wMm, hMm] = this.barcodeSize.split('x').map(Number);
+    const barHeight = this.barcodeSize === '40x25' ? 30 : this.barcodeSize === '60x40' ? 52 : 38;
+    const svg = generateBarcodeSvgMarkup(code, barHeight, 1.5);
+    const metaParts: string[] = [];
+    if (this.barcodeShowSku) metaParts.push(`<span>${escapeHtml(product.sku)}</span>`);
+    if (this.barcodeShowPrice) {
+      const symbol = product.currency === 'KHR' ? '៛' : '$';
+      metaParts.push(`<strong>${symbol}${product.sellingPrice}</strong>`);
+    }
+    const labelHtml = `
+      <div class="label">
+        <div class="name">${escapeHtml(product.name)}</div>
+        <div class="bars">${svg}</div>
+        <div class="code">${escapeHtml(code)}</div>
+        ${metaParts.length ? `<div class="meta">${metaParts.join(' · ')}</div>` : ''}
+      </div>
+    `;
+    const sheet = Array.from({ length: copies }, () => labelHtml).join('');
+    const win = window.open('', '_blank', 'width=720,height=640');
+    if (!win) {
+      this.toast.showWarning('Please allow pop-ups to print barcode stickers');
+      return;
+    }
+    win.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Barcode Stickers - ${escapeHtml(product.name)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 8px; font-family: Arial, sans-serif; background: #fff; color: #000; }
+    .grid { display: flex; flex-wrap: wrap; gap: 4mm; align-items: flex-start; }
+    .label {
+      width: ${wMm}mm;
+      height: ${hMm}mm;
+      border: 1px dashed #cbd5e1;
+      padding: 1.8mm 2mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .name { font-size: ${hMm <= 25 ? '7.5pt' : '8.5pt'}; font-weight: 700; line-height: 1.1; margin-bottom: 1mm; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .bars { width: 100%; }
+    .code { font-family: monospace; font-size: 7.5pt; letter-spacing: 0.08em; margin-top: 0.6mm; }
+    .meta { font-size: 7.5pt; margin-top: 0.4mm; }
+    @media print {
+      body { padding: 0; }
+      .label { border: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid">${sheet}</div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+    win.document.close();
   }
 
   startEdit(product: ProductDto): void {
