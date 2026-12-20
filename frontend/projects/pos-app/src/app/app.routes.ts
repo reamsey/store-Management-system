@@ -21,6 +21,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/pos-reports.page').then((m) => m.PosReportsPageComponent),
   },
   {
+    path: 'reports/:reportKey',
+    canActivate: [roleGuard(posRoles)],
+    loadComponent: () => import('./features/pos-reports.page').then((m) => m.PosReportsPageComponent),
+  },
+  {
     path: 'unauthorized',
     loadComponent: () => import('./features/unauthorized.page').then((m) => m.UnauthorizedPageComponent),
   },

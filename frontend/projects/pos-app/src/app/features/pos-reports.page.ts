@@ -1,9 +1,36 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CashierShiftDto, GatewayApiClient, ProductDto, SaleOrderDto } from 'api-client';
 import { AuthService } from 'auth';
 import { MoneyPipe, ToastService, formatDateTime } from 'ui';
 import { I18nService, TranslatePipe } from 'i18n';
+
+type PosReportKey = 'by-invoice' | 'by-product' | 'by-shift';
+
+interface PosReportCard {
+  key: PosReportKey;
+  title: string;
+  description: string;
+}
+
+const POS_REPORT_CARDS: PosReportCard[] = [
+  {
+    key: 'by-invoice',
+    title: 'By Invoice Number',
+    description: 'Search sales by invoice #, receipt #, shift, product, or status and reprint 80mm receipts.',
+  },
+  {
+    key: 'by-product',
+    title: 'By Product Number',
+    description: 'Summary of quantity sold, invoice count, and total sales grouped by SKU and barcode.',
+  },
+  {
+    key: 'by-shift',
+    title: 'By Shift',
+    description: 'Review open and closed shifts with deposit money, expected cash, counted cash, and variance.',
+  },
+];
 
 interface ProductSalesSummary {
   productId: string;
@@ -18,100 +45,138 @@ interface ProductSalesSummary {
 @Component({
   selector: 'app-pos-reports',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, MoneyPipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, MoneyPipe],
   template: `
     <div style="display:flex;flex-direction:column;gap:1rem">
-      <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
-        <div>
-          <h2 style="margin:0">Cashier Selling Report</h2>
-          <small style="color:#64748b">Seller: {{ sellerLabel() }} | Updated: {{ reportTimestamp() }}</small>
+      @if (!reportKey()) {
+        <div class="pos-card">
+          <h2 style="margin:0">Cashier Selling Reports</h2>
+          <small style="color:#64748b">Seller: {{ sellerLabel() }} · Choose a report below to open it on its own page.</small>
         </div>
-        <div style="display:flex;gap:0.5rem">
-          <button type="button" class="pos-btn" (click)="reloadAll()">{{ 'common.refresh' | t }}</button>
-          <button type="button" class="pos-btn pos-btn-primary" (click)="printReport()">Print Report</button>
-        </div>
-      </div>
 
-      <div class="pos-card no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.75rem;align-items:end">
-        <div>
-          <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">By Invoice Number</label>
-          <input
-            [(ngModel)]="invoiceQuery"
-            placeholder="SO-... or RCP-..."
-            (keyup.enter)="loadOrders()"
-            style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem" />
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0.85rem">
+          @for (card of reportCards; track card.key) {
+            <a
+              [routerLink]="['/reports', card.key]"
+              class="pos-card"
+              style="display:flex;flex-direction:column;justify-content:space-between;gap:0.6rem;text-decoration:none;color:inherit;border:1px solid #e2e8f0">
+              <div>
+                <h3 style="margin:0 0 0.35rem 0;color:#0f172a">{{ card.title }}</h3>
+                <p style="margin:0;font-size:0.88rem;color:#475569;line-height:1.45">{{ card.description }}</p>
+              </div>
+              <span style="font-size:0.85rem;font-weight:700;color:#0f766e">Open Report →</span>
+            </a>
+          }
         </div>
-        <div>
-          <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">By Shift</label>
-          <select
-            [(ngModel)]="selectedShiftId"
-            (ngModelChange)="loadOrders()"
-            style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem">
-            <option value="">All My Shifts</option>
-            @for (s of shifts(); track s.id) {
-              <option [value]="s.id">{{ formatShiftLabel(s) }}</option>
+      } @else {
+        <div class="pos-card no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
+          <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+            <a routerLink="/reports" class="pos-btn" style="text-decoration:none">← All Reports</a>
+            <div>
+              <h2 style="margin:0">{{ activeReportTitle() }}</h2>
+              <small style="color:#64748b">Seller: {{ sellerLabel() }} | Updated: {{ reportTimestamp() }}</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+            <select
+              aria-label="Switch Report"
+              [ngModel]="reportKey()"
+              (ngModelChange)="switchReport($event)"
+              style="padding:0.45rem 0.65rem;border:1px solid #cbd5e1;border-radius:0.45rem;background:#fff;font-size:0.88rem">
+              @for (card of reportCards; track card.key) {
+                <option [value]="card.key">{{ card.title }}</option>
+              }
+            </select>
+            <button type="button" class="pos-btn" (click)="reloadAll()">{{ 'common.refresh' | t }}</button>
+            <button type="button" class="pos-btn pos-btn-primary" (click)="printReport()">Print Report</button>
+          </div>
+        </div>
+
+        @if (reportKey() === 'by-invoice' || reportKey() === 'by-product') {
+          <div class="pos-card no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.75rem;align-items:end">
+            @if (reportKey() === 'by-invoice') {
+              <div>
+                <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">By Invoice Number</label>
+                <input
+                  [(ngModel)]="invoiceQuery"
+                  placeholder="SO-... or RCP-..."
+                  (keyup.enter)="loadOrders()"
+                  style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem" />
+              </div>
             }
-          </select>
-        </div>
-        <div>
-          <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">By Product Number (SKU / Barcode)</label>
-          <input
-            [(ngModel)]="productQuery"
-            placeholder="SKU, barcode, or name..."
-            (keyup.enter)="loadOrders()"
-            style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem" />
-        </div>
-        <div>
-          <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">Product</label>
-          <select
-            [(ngModel)]="selectedProductId"
-            (ngModelChange)="loadOrders()"
-            style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem">
-            <option value="">All Products</option>
-            @for (p of products(); track p.id) {
-              <option [value]="p.id">{{ p.sku }} — {{ p.name }}</option>
-            }
-          </select>
-        </div>
-        <div>
-          <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">{{ 'common.status' | t }}</label>
-          <select
-            [(ngModel)]="selectedStatus"
-            (ngModelChange)="loadOrders()"
-            style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem">
-            <option value="">All Statuses</option>
-            <option value="COMPLETED">COMPLETED</option>
-            <option value="PENDING_PAYMENT">PENDING_PAYMENT</option>
-            <option value="CANCELLED">CANCELLED</option>
-          </select>
-        </div>
-        <div style="display:flex;gap:0.4rem">
-          <button type="button" class="pos-btn pos-btn-primary" (click)="loadOrders()">{{ 'common.search' | t }}</button>
-          <button type="button" class="pos-btn" (click)="resetFilters()">Reset</button>
-        </div>
-      </div>
+            <div>
+              <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">By Shift</label>
+              <select
+                [(ngModel)]="selectedShiftId"
+                (ngModelChange)="loadOrders()"
+                style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem">
+                <option value="">All My Shifts</option>
+                @for (s of shifts(); track s.id) {
+                  <option [value]="s.id">{{ formatShiftLabel(s) }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">By Product Number (SKU / Barcode)</label>
+              <input
+                [(ngModel)]="productQuery"
+                placeholder="SKU, barcode, or name..."
+                (keyup.enter)="loadOrders()"
+                style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem" />
+            </div>
+            <div>
+              <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">Product</label>
+              <select
+                [(ngModel)]="selectedProductId"
+                (ngModelChange)="loadOrders()"
+                style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem">
+                <option value="">All Products</option>
+                @for (p of products(); track p.id) {
+                  <option [value]="p.id">{{ p.sku }} — {{ p.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:0.8rem;color:#475569;margin-bottom:0.25rem">{{ 'common.status' | t }}</label>
+              <select
+                [(ngModel)]="selectedStatus"
+                (ngModelChange)="loadOrders()"
+                style="width:100%;padding:0.45rem;border:1px solid #cbd5e1;border-radius:0.4rem">
+                <option value="">All Statuses</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="PENDING_PAYMENT">PENDING_PAYMENT</option>
+                <option value="CANCELLED">CANCELLED</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:0.4rem">
+              <button type="button" class="pos-btn pos-btn-primary" (click)="loadOrders()">{{ 'common.search' | t }}</button>
+              <button type="button" class="pos-btn" (click)="resetFilters()">Reset</button>
+            </div>
+          </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0.75rem">
-        <div class="pos-card">
-          <div style="font-size:0.8rem;color:#64748b">Invoices</div>
-          <strong style="font-size:1.35rem">{{ filteredOrders().length }}</strong>
-        </div>
-        <div class="pos-card">
-          <div style="font-size:0.8rem;color:#64748b">Items Sold</div>
-          <strong style="font-size:1.35rem">{{ totalQtySold() }}</strong>
-        </div>
-        <div class="pos-card">
-          <div style="font-size:0.8rem;color:#64748b">Total Sales</div>
-          <strong style="font-size:1.35rem">{{ totalSalesAmount() | money }}</strong>
-        </div>
-        <div class="pos-card">
-          <div style="font-size:0.8rem;color:#64748b">Cash / Non-Cash</div>
-          <strong style="font-size:1.05rem">{{ cashTotal() | money }} / {{ nonCashTotal() | money }}</strong>
-        </div>
-      </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0.75rem">
+            <div class="pos-card">
+              <div style="font-size:0.8rem;color:#64748b">Invoices</div>
+              <strong style="font-size:1.35rem">{{ filteredOrders().length }}</strong>
+            </div>
+            <div class="pos-card">
+              <div style="font-size:0.8rem;color:#64748b">Items Sold</div>
+              <strong style="font-size:1.35rem">{{ totalQtySold() }}</strong>
+            </div>
+            <div class="pos-card">
+              <div style="font-size:0.8rem;color:#64748b">Total Sales</div>
+              <strong style="font-size:1.35rem">{{ totalSalesAmount() | money }}</strong>
+            </div>
+            <div class="pos-card">
+              <div style="font-size:0.8rem;color:#64748b">Cash / Non-Cash</div>
+              <strong style="font-size:1.05rem">{{ cashTotal() | money }} / {{ nonCashTotal() | money }}</strong>
+            </div>
+          </div>
+        }
 
-      <div class="pos-card">
-        <h3 style="margin-top:0">By Invoice Number</h3>
+        @if (reportKey() === 'by-invoice') {
+          <div class="pos-card">
+            <h3 style="margin-top:0">By Invoice Number</h3>
         <div style="overflow-x:auto">
           <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
             <thead>
@@ -160,8 +225,11 @@ interface ProductSalesSummary {
         </div>
       </div>
 
-      <div class="pos-card">
-        <h3 style="margin-top:0">By Product Number</h3>
+        }
+
+        @if (reportKey() === 'by-product') {
+          <div class="pos-card">
+            <h3 style="margin-top:0">By Product Number</h3>
         <div style="overflow-x:auto">
           <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
             <thead>
@@ -196,8 +264,11 @@ interface ProductSalesSummary {
         </div>
       </div>
 
-      <div class="pos-card">
-        <h3 style="margin-top:0">By Shift</h3>
+        }
+
+        @if (reportKey() === 'by-shift') {
+          <div class="pos-card">
+            <h3 style="margin-top:0">By Shift</h3>
         <div style="overflow-x:auto">
           <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
             <thead>
@@ -239,6 +310,9 @@ interface ProductSalesSummary {
           </table>
         </div>
       </div>
+
+        }
+      }
 
       @if (selectedReceipt(); as receipt) {
         <div class="pos-modal-backdrop no-print" (click)="selectedReceipt.set(null)">
@@ -284,7 +358,15 @@ export class PosReportsPageComponent implements OnInit {
   private readonly api = inject(GatewayApiClient);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly i18n = inject(I18nService);
+
+  readonly reportCards = POS_REPORT_CARDS;
+  readonly reportKey = signal<PosReportKey | null>(null);
+  readonly activeReportTitle = computed(
+    () => this.reportCards.find((c) => c.key === this.reportKey())?.title ?? 'Cashier Selling Report',
+  );
 
   readonly orders = signal<SaleOrderDto[]>([]);
   readonly shifts = signal<CashierShiftDto[]>([]);
@@ -388,7 +470,29 @@ export class PosReportsPageComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.reloadAll();
+    this.route.paramMap.subscribe((params) => {
+      const key = params.get('reportKey');
+      const matched = this.reportCards.find((c) => c.key === key);
+      this.reportKey.set(matched ? matched.key : null);
+      if (matched) {
+        this.reloadAll();
+      }
+    });
+    this.route.queryParamMap.subscribe((q) => {
+      const shiftId = q.get('shiftId');
+      if (shiftId) {
+        this.selectedShiftId = shiftId;
+        if (this.reportKey() === 'by-invoice' || this.reportKey() === 'by-product') {
+          this.loadOrders();
+        }
+      }
+    });
+  }
+
+  switchReport(key: string): void {
+    if (this.reportCards.some((c) => c.key === key)) {
+      void this.router.navigate(['/reports', key]);
+    }
   }
 
   reloadAll(): void {
@@ -449,7 +553,7 @@ export class PosReportsPageComponent implements OnInit {
 
   filterByShift(shiftId: string): void {
     this.selectedShiftId = shiftId;
-    this.loadOrders();
+    void this.router.navigate(['/reports', 'by-invoice'], { queryParams: { shiftId } });
   }
 
   productSku(productId: string): string {
