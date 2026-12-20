@@ -43,7 +43,7 @@ public class SalesIntegrationGateway {
         try {
             var response = businessSettingsClient.getCurrentSettings();
             return response != null && response.data() != null && response.data().allowNegativeStock();
-        } catch (RestClientException ex) {
+        } catch (Exception ex) {
             return false;
         }
     }

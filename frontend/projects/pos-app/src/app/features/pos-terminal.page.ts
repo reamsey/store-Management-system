@@ -638,6 +638,11 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   addToCart(product: ProductDto): void {
+    if (!this.shift()) {
+      this.toast.showWarning('Please open a cashier shift before selling items.');
+      this.shiftPromptOpen.set(true);
+      return;
+    }
     const existing = this.cart().find((l) => l.product.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
     if (!this.allowNegativeStock()) {
@@ -694,6 +699,11 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   openCheckout(): void {
+    if (!this.shift()) {
+      this.toast.showWarning('Please open a cashier shift before selling items.');
+      this.shiftPromptOpen.set(true);
+      return;
+    }
     if (!this.allowNegativeStock()) {
       const overLine = this.cart().find((l) => l.qty > this.availableStock(l.product.id));
       if (overLine) {
