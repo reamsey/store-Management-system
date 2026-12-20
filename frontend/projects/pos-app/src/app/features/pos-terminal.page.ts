@@ -20,6 +20,25 @@ interface HeldCart {
   orderDiscount: number;
 }
 
+interface ClosingShiftReport {
+  shiftId: string;
+  seller: string;
+  openedAt: string;
+  closedAt: string;
+  depositUsd: number;
+  depositKhr: number;
+  depositTotalUsd: number;
+  orderCount: number;
+  cashSalesUsd: number;
+  nonCashSalesUsd: number;
+  totalSalesUsd: number;
+  expectedCashUsd: number;
+  countedCashUsd: number;
+  countedCashKhr: number;
+  countedTotalUsd: number;
+  varianceUsd: number;
+}
+
 @Component({
   selector: 'app-pos-terminal',
   standalone: true,
@@ -37,7 +56,7 @@ interface HeldCart {
             <label style="font-size:0.85rem;color:#475569">Counted KHR (៛):</label>
             <input type="number" min="0" step="100" [(ngModel)]="countedCashKhr" style="width:115px" placeholder="0" />
             <small style="color:#475569">(= {{ i18n.formatMoney(combinedCountedUsd(), 'USD') }})</small>
-            <button type="button" class="pos-btn pos-btn-warn" (click)="closeShift()">{{ 'pos.closeShift' | t }}</button>
+            <button type="button" class="pos-btn pos-btn-warn" (click)="openCloseShiftConfirm()">{{ 'pos.closeShift' | t }}</button>
           </div>
         } @else {
           <div><strong>No Open Cashier Shift ({{ sellerLabel() }})</strong></div>
@@ -270,6 +289,127 @@ interface HeldCart {
         </div>
       }
 
+      @if (closeShiftConfirmOpen() && shift(); as s) {
+        <div class="pos-modal-backdrop no-print">
+          <div class="pos-modal" style="max-width:460px">
+            <h3 style="margin-top:0">Confirm Close Shift</h3>
+            <p style="margin-top:0;color:#475569">
+              Please confirm that the <strong>total sale</strong> and <strong>money deposit</strong> below are correct before closing this shift.
+            </p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:0.5rem;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;font-size:0.92rem;margin-bottom:1rem">
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Cashier / Shift</span>
+                <strong>{{ sellerLabel() }} (#{{ s.id.slice(0, 8) }})</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Open Shift</span>
+                <strong>{{ s.openedAt | utcDate }}</strong>
+              </div>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:0.15rem 0" />
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Money Deposit</span>
+                <strong>{{ formatShiftDeposit(s) }}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Total Sales ({{ openShiftActiveOrders().length }} orders)</span>
+                <strong>{{ i18n.formatMoney(openShiftTotalSales(), 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(openShiftTotalSales(), 'USD', 'KHR'), 'KHR') }}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:0.84rem;color:#64748b">
+                <span>Cash Sales / Non-Cash</span>
+                <span>{{ openShiftCashSales() | money }} / {{ openShiftNonCashSales() | money }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Expected Drawer</span>
+                <strong>{{ i18n.formatMoney(s.expectedCash, 'USD') }} / {{ i18n.formatMoney(i18n.convertAmount(s.expectedCash, 'USD', 'KHR'), 'KHR') }}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Counted Cash</span>
+                <strong>{{ i18n.formatMoney(combinedCountedUsd(), 'USD') }} ({{ i18n.formatMoney(countedCashUsd, 'USD') }} + {{ i18n.formatMoney(countedCashKhr, 'KHR') }})</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:#475569">Variance</span>
+                <strong [style.color]="(combinedCountedUsd() - s.expectedCash) < 0 ? '#dc2626' : '#047857'">
+                  {{ i18n.formatMoney(combinedCountedUsd() - s.expectedCash, 'USD') }}
+                </strong>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem">
+              <button type="button" class="pos-btn" [disabled]="closingShift()" (click)="closeShiftConfirmOpen.set(false)">
+                {{ 'common.cancel' | t }}
+              </button>
+              <button type="button" class="pos-btn pos-btn-primary" [disabled]="closingShift()" (click)="confirmCloseShift()">
+                {{ closingShift() ? 'Closing...' : 'Confirm & Print Report' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (closingReport(); as rep) {
+        <div class="pos-card">
+          <div class="receipt-80mm">
+            <h4 style="text-align:center;margin:0 0 0.5rem 0">Closing Shift Report</h4>
+            <p style="margin:0 0 0.5rem 0">
+              Shift: #{{ rep.shiftId.slice(0, 8) }}<br />
+              Cashier: {{ rep.seller }}<br />
+              Open Shift: {{ rep.openedAt | utcDate }}<br />
+              Closing Date: {{ rep.closedAt | utcDate }}
+            </p>
+            <hr />
+            <div style="display:flex;justify-content:space-between">
+              <span>Deposit (USD)</span>
+              <span>{{ i18n.formatMoney(rep.depositUsd, 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between">
+              <span>Deposit (KHR)</span>
+              <span>{{ i18n.formatMoney(rep.depositKhr, 'KHR') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-weight:700">
+              <span>Total Deposit</span>
+              <span>{{ i18n.formatMoney(rep.depositTotalUsd, 'USD') }}</span>
+            </div>
+            <hr />
+            <div style="display:flex;justify-content:space-between">
+              <span>Orders</span>
+              <span>{{ rep.orderCount }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between">
+              <span>Cash Sales</span>
+              <span>{{ i18n.formatMoney(rep.cashSalesUsd, 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between">
+              <span>Non-Cash Sales</span>
+              <span>{{ i18n.formatMoney(rep.nonCashSalesUsd, 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-weight:700">
+              <span>TOTAL SALES</span>
+              <span>{{ i18n.formatMoney(rep.totalSalesUsd, 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.85em">
+              <span>TOTAL SALES (KHR)</span>
+              <span>{{ i18n.formatMoney(i18n.convertAmount(rep.totalSalesUsd, 'USD', 'KHR'), 'KHR') }}</span>
+            </div>
+            <hr />
+            <div style="display:flex;justify-content:space-between">
+              <span>Expected Drawer</span>
+              <span>{{ i18n.formatMoney(rep.expectedCashUsd, 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between">
+              <span>Counted Cash</span>
+              <span>{{ i18n.formatMoney(rep.countedTotalUsd, 'USD') }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-weight:700">
+              <span>Variance</span>
+              <span>{{ i18n.formatMoney(rep.varianceUsd, 'USD') }}</span>
+            </div>
+          </div>
+          <div class="no-print" style="display:flex;justify-content:center;gap:0.5rem;margin-top:0.5rem">
+            <button type="button" class="pos-btn pos-btn-primary" (click)="printReceipt()">Print 80mm Closing Report</button>
+            <button type="button" class="pos-btn" (click)="closingReport.set(null)">Dismiss</button>
+          </div>
+        </div>
+      }
+
       @if (lastReceipt(); as receipt) {
         <div class="pos-card">
           <div class="receipt-80mm">
@@ -387,6 +527,9 @@ export class PosTerminalPageComponent implements OnInit {
   readonly heldCarts = signal<HeldCart[]>([]);
   readonly checkoutOpen = signal(false);
   readonly submittingSale = signal(false);
+  readonly closeShiftConfirmOpen = signal(false);
+  readonly closingShift = signal(false);
+  readonly closingReport = signal<ClosingShiftReport | null>(null);
   readonly lastReceipt = signal<SaleOrderDto | null>(null);
 
   readonly sellerLabel = computed(() => this.auth.user()?.fullName || this.auth.user()?.username || 'Seller');
@@ -610,16 +753,61 @@ export class PosTerminalPageComponent implements OnInit {
       });
   }
 
-  closeShift(): void {
+  openCloseShiftConfirm(): void {
+    if (!this.shift()) return;
+    this.closeShiftConfirmOpen.set(true);
+  }
+
+  confirmCloseShift(): void {
     const active = this.shift();
-    if (!active) return;
-    this.api.closeShift(active.id, this.combinedCountedUsd()).subscribe({
+    if (!active || this.closingShift()) return;
+    const countedTotalUsd = this.combinedCountedUsd();
+    const countedUsdSnapshot = Number(this.countedCashUsd || 0);
+    const countedKhrSnapshot = Number(this.countedCashKhr || 0);
+    const orderCount = this.openShiftActiveOrders().length;
+    const cashSalesUsd = this.openShiftCashSales();
+    const nonCashSalesUsd = this.openShiftNonCashSales();
+    const totalSalesUsd = this.openShiftTotalSales();
+    const depositUsd = Number(active.openingCashUsd ?? active.openingCash ?? 0);
+    const depositKhr = Number(active.openingCashKhr ?? 0);
+    const depositTotalUsd = Number(active.openingCash ?? 0);
+    const expectedCashUsd = Number(active.expectedCash ?? 0);
+    const seller = this.sellerLabel();
+
+    this.closingShift.set(true);
+    this.api.closeShift(active.id, countedTotalUsd).subscribe({
       next: (s) => {
+        this.closingShift.set(false);
+        this.closeShiftConfirmOpen.set(false);
+        this.lastReceipt.set(null);
+        const varianceUsd = Number(s.variance ?? s.varianceAmount ?? (countedTotalUsd - expectedCashUsd));
+        this.closingReport.set({
+          shiftId: active.id,
+          seller,
+          openedAt: active.openedAt,
+          closedAt: s.closedAt || new Date().toISOString(),
+          depositUsd,
+          depositKhr,
+          depositTotalUsd,
+          orderCount,
+          cashSalesUsd,
+          nonCashSalesUsd,
+          totalSalesUsd,
+          expectedCashUsd,
+          countedCashUsd: countedUsdSnapshot,
+          countedCashKhr: countedKhrSnapshot,
+          countedTotalUsd,
+          varianceUsd,
+        });
         this.shift.set(null);
         this.openShiftOrders.set([]);
-        this.toast.showInfo(`Shift closed. Variance: ${s.variance ?? s.varianceAmount ?? 0}`);
+        this.toast.showInfo(`Shift closed. Variance: ${this.i18n.formatMoney(varianceUsd, 'USD')}`);
+        setTimeout(() => this.printReceipt(), 180);
       },
-      error: () => this.toast.showError('Could not close shift'),
+      error: () => {
+        this.closingShift.set(false);
+        this.toast.showError('Could not close shift');
+      },
     });
   }
 
