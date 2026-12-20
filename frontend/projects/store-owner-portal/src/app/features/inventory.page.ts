@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { GatewayApiClient, ProductDto, StockBalanceDto, StockMovementDto } from 'api-client';
 import { TranslatePipe } from 'i18n';
@@ -22,35 +22,47 @@ interface LocationOption {
         <button type="button" class="sa-btn" (click)="load()">{{ 'common.refresh' | t }}</button>
       </div>
 
-      <form class="sa-card sa-form-grid" (ngSubmit)="receiveStock()">
-        <div class="sa-field">
-          <label>Product</label>
-          <select name="productId" [(ngModel)]="productId" required>
-            @for (p of products(); track p.id) {
-              <option [value]="p.id">{{ p.sku }} - {{ p.name }}</option>
-            }
-          </select>
+      <div class="sa-card">
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.85rem">
+          <input
+            #scanInput
+            name="scanCode"
+            [(ngModel)]="scanCode"
+            (keyup.enter)="scanBarcode()"
+            placeholder="Scan barcode, QR code, or SKU (F2)..."
+            style="flex:1;min-width:220px;padding:0.55rem 0.75rem;border:1px solid #94a3b8;border-radius:8px;font-size:0.95rem" />
+          <button type="button" class="sa-btn sa-btn-primary" (click)="scanBarcode()">Scan Barcode / QR</button>
         </div>
-        <div class="sa-field">
-          <label>Location</label>
-          <select name="locationId" [(ngModel)]="locationId" required>
-            @for (loc of locations(); track loc.id) {
-              <option [value]="loc.id">{{ loc.name }} ({{ loc.code }})</option>
-            }
-          </select>
-        </div>
-        <div class="sa-field">
-          <label>Quantity to Receive</label>
-          <input name="qty" type="number" min="0.001" step="1" [(ngModel)]="qty" required />
-        </div>
-        <div class="sa-field">
-          <label>Reason / Reference</label>
-          <input name="reason" type="text" maxlength="255" [(ngModel)]="reason" placeholder="Stock received" required />
-        </div>
-        <button type="submit" class="sa-btn sa-btn-primary" [disabled]="submitting() || !productId || !locationId">
-          {{ submitting() ? 'Receiving...' : 'Receive Stock' }}
-        </button>
-      </form>
+        <form class="sa-form-grid" (ngSubmit)="receiveStock()">
+          <div class="sa-field">
+            <label>Product</label>
+            <select name="productId" [(ngModel)]="productId" required>
+              @for (p of products(); track p.id) {
+                <option [value]="p.id">{{ p.sku }} - {{ p.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="sa-field">
+            <label>Location</label>
+            <select name="locationId" [(ngModel)]="locationId" required>
+              @for (loc of locations(); track loc.id) {
+                <option [value]="loc.id">{{ loc.name }} ({{ loc.code }})</option>
+              }
+            </select>
+          </div>
+          <div class="sa-field">
+            <label>Quantity to Receive</label>
+            <input name="qty" type="number" min="0.001" step="1" [(ngModel)]="qty" required />
+          </div>
+          <div class="sa-field">
+            <label>Reason / Reference</label>
+            <input name="reason" type="text" maxlength="255" [(ngModel)]="reason" placeholder="Stock received" required />
+          </div>
+          <button type="submit" class="sa-btn sa-btn-primary" [disabled]="submitting() || !productId || !locationId">
+            {{ submitting() ? 'Receiving...' : 'Receive Stock' }}
+          </button>
+        </form>
+      </div>
 
       <div class="sa-card">
         <h3 style="margin-top:0">Stock Balances</h3>
@@ -74,8 +86,11 @@ export class InventoryPageComponent implements OnInit {
   readonly loading = signal(false);
   readonly submitting = signal(false);
 
+  @ViewChild('scanInput') scanInput?: ElementRef<HTMLInputElement>;
+
   productId = '';
   locationId = '';
+  scanCode = '';
   qty = 10;
   reason = 'Stock received';
 
@@ -124,6 +139,43 @@ export class InventoryPageComponent implements OnInit {
     this.api.listStockMovements({ page: 0, size: 100 }).subscribe({
       next: (res) => this.movements.set(res.content),
       error: () => {},
+    });
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeyDown(ev: KeyboardEvent): void {
+    if (ev.key === 'F2') {
+      ev.preventDefault();
+      this.scanInput?.nativeElement.focus();
+    }
+  }
+
+  scanBarcode(): void {
+    const code = this.scanCode.trim();
+    if (!code) return;
+    const lower = code.toLowerCase();
+    const localMatch = this.products().find(
+      (p) =>
+        (p.barcode ?? '').toLowerCase() === lower ||
+        p.sku.toLowerCase() === lower ||
+        p.id.toLowerCase() === lower,
+    );
+    if (localMatch) {
+      this.productId = localMatch.id;
+      this.scanCode = '';
+      this.toast.showSuccess(`Selected ${localMatch.name} (${localMatch.sku})`);
+      return;
+    }
+    this.api.lookupByBarcode(code).subscribe({
+      next: (p) => {
+        if (!this.products().some((item) => item.id === p.id)) {
+          this.products.update((list) => [p, ...list]);
+        }
+        this.productId = p.id;
+        this.scanCode = '';
+        this.toast.showSuccess(`Selected ${p.name} (${p.sku})`);
+      },
+      error: () => this.toast.showWarning(`Barcode / QR not found: ${code}`),
     });
   }
 
