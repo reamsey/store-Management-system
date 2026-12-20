@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { BranchDto, CashierShiftDto, CategoryDto, GatewayApiClient, ProductDto, SaleOrderDto, StockBalanceDto, UnitDto } from 'api-client';
 import { AuthService } from 'auth';
 import { I18nService, TranslatePipe } from 'i18n';
@@ -260,8 +261,10 @@ interface HeldCart {
               <p style="background:#f8fafc;padding:0.65rem;border-radius:0.5rem">KHQR QR will be generated upon submitting order and confirmed automatically/manually.</p>
             }
             <div style="display:flex;justify-content:flex-end;gap:0.5rem">
-              <button type="button" class="pos-btn" (click)="checkoutOpen.set(false)">{{ 'common.cancel' | t }}</button>
-              <button type="button" class="pos-btn pos-btn-primary" (click)="submitSale()">Confirm Payment</button>
+              <button type="button" class="pos-btn" [disabled]="submittingSale()" (click)="checkoutOpen.set(false)">{{ 'common.cancel' | t }}</button>
+              <button type="button" class="pos-btn pos-btn-primary" [disabled]="submittingSale()" (click)="submitSale()">
+                {{ submittingSale() ? 'Checking stock...' : 'Confirm Payment' }}
+              </button>
             </div>
           </div>
         </div>
@@ -383,6 +386,7 @@ export class PosTerminalPageComponent implements OnInit {
   readonly cart = signal<CartLine[]>([]);
   readonly heldCarts = signal<HeldCart[]>([]);
   readonly checkoutOpen = signal(false);
+  readonly submittingSale = signal(false);
   readonly lastReceipt = signal<SaleOrderDto | null>(null);
 
   readonly sellerLabel = computed(() => this.auth.user()?.fullName || this.auth.user()?.username || 'Seller');
@@ -719,6 +723,39 @@ export class PosTerminalPageComponent implements OnInit {
   }
 
   submitSale(): void {
+    if (this.submittingSale() || this.cart().length === 0) {
+      return;
+    }
+    this.submittingSale.set(true);
+    forkJoin({
+      settings: this.api.getBusinessSettings(),
+      balances: this.api.listStockBalances({ page: 0, size: 100 }),
+    }).subscribe({
+      next: ({ settings, balances }) => {
+        const allowNeg = Boolean(settings.allowNegativeStock);
+        this.allowNegativeStock.set(allowNeg);
+        this.stockBalances.set(balances.content);
+
+        if (!allowNeg) {
+          const overLine = this.cart().find((l) => l.qty > this.availableStock(l.product.id));
+          if (overLine) {
+            this.submittingSale.set(false);
+            this.toast.showWarning(
+              `Cannot confirm payment: insufficient stock for ${overLine.product.name}. Available: ${this.availableStock(overLine.product.id)}, Requested: ${overLine.qty}`,
+            );
+            return;
+          }
+        }
+        this.executeCreateSaleOrder();
+      },
+      error: () => {
+        this.submittingSale.set(false);
+        this.toast.showError('Could not verify live stock before confirming payment');
+      },
+    });
+  }
+
+  private executeCreateSaleOrder(): void {
     const lines = this.cart().map((l) => ({
       productId: l.product.id,
       variantId: l.product.variantId,
@@ -739,6 +776,7 @@ export class PosTerminalPageComponent implements OnInit {
       })
       .subscribe({
         next: (order) => {
+          this.submittingSale.set(false);
           this.lastReceipt.set(order);
           this.cart.set([]);
           this.orderDiscount = 0;
@@ -749,10 +787,14 @@ export class PosTerminalPageComponent implements OnInit {
             this.pollOrderCompletion(order.id, 6);
           } else {
             this.refreshShift();
+            this.loadStockPolicy();
             setTimeout(() => this.loadStockPolicy(), 800);
           }
         },
-        error: () => this.toast.showError('Sale checkout failed'),
+        error: () => {
+          this.submittingSale.set(false);
+          this.toast.showError('Sale checkout failed');
+        },
       });
   }
 
@@ -768,6 +810,8 @@ export class PosTerminalPageComponent implements OnInit {
           }
           if (updated.status !== 'PENDING_PAYMENT') {
             this.refreshShift();
+            this.loadStockPolicy();
+            setTimeout(() => this.loadStockPolicy(), 800);
           } else {
             this.pollOrderCompletion(orderId, remainingTries - 1);
           }
