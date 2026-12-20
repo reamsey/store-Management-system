@@ -117,7 +117,7 @@ export class InventoryPageComponent implements OnInit {
       },
       error: () => {},
     });
-    this.api.listStockBalances({ page: 0, size: 200 }).subscribe({
+    this.api.listStockBalances({ page: 0, size: 100 }).subscribe({
       next: (res) => { this.balances.set(res.content); this.loading.set(false); },
       error: () => this.loading.set(false),
     });

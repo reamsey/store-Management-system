@@ -484,7 +484,7 @@ export class PosTerminalPageComponent implements OnInit {
       next: (s) => this.allowNegativeStock.set(Boolean(s.allowNegativeStock)),
       error: () => {},
     });
-    this.api.listStockBalances({ page: 0, size: 200 }).subscribe({
+    this.api.listStockBalances({ page: 0, size: 100 }).subscribe({
       next: (res) => this.stockBalances.set(res.content),
       error: () => {},
     });
