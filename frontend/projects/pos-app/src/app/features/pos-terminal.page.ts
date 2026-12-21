@@ -125,9 +125,9 @@ interface ClosingShiftReport {
                   <strong>{{ p.name }}</strong>
                   <small>{{ p.sku }}@if (unitName(p.unitId); as u) { · {{ u }} }</small>
                   <small
-                    [style.color]="availableStock(p.id) <= 0 ? '#dc2626' : '#047857'"
+                    [style.color]="remainingStock(p.id) <= 0 ? '#dc2626' : '#047857'"
                     style="font-weight:600">
-                    {{ availableStock(p.id) <= 0 ? 'Out of stock (' + availableStock(p.id) + ')' : 'Stock: ' + availableStock(p.id) }}
+                    {{ remainingStock(p.id) <= 0 ? 'Out of stock (' + remainingStock(p.id) + ')' : 'Stock: ' + remainingStock(p.id) }}
                   </small>
                   <span>{{ p.sellingPrice | money }}</span>
                 </button>
@@ -641,6 +641,25 @@ export class PosTerminalPageComponent implements OnInit {
     return this.stockBalances()
       .filter((b) => b.productId === productId)
       .reduce((sum, b) => sum + Number(b.available ?? 0), 0);
+  }
+
+  reservedInCart(productId: string): number {
+    const activeQty = this.cart()
+      .filter((l) => l.product.id === productId)
+      .reduce((sum, l) => sum + Number(l.qty ?? 0), 0);
+    const heldQty = this.heldCarts().reduce(
+      (sum, h) =>
+        sum +
+        h.lines
+          .filter((l) => l.product.id === productId)
+          .reduce((ls, l) => ls + Number(l.qty ?? 0), 0),
+      0,
+    );
+    return activeQty + heldQty;
+  }
+
+  remainingStock(productId: string): number {
+    return this.availableStock(productId) - this.reservedInCart(productId);
   }
 
   unitName(unitId?: string): string {
